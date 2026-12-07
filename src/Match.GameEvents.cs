@@ -24,4 +24,12 @@ public partial class Match
         );
         return HookResult.Continue;
     }
+
+    public HookResult OnPlayerDisconnect(EventPlayerDisconnect @event)
+    {
+        var player = @event.UserIdPlayer;
+        if (player != null && !player.IsFakeClient)
+            Rules.SendEvent(OnPlayerDisconnectedEvent.Create(player));
+        return HookResult.Continue;
+    }
 }
