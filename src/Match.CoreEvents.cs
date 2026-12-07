@@ -80,9 +80,6 @@ public partial class Match
     {
         var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
         if (player != null && !player.IsFakeClient)
-        {
             player.GetState()?.Handle = null;
-            Rules.SendEvent(OnPlayerDisconnectedEvent.Create(player));
-        }
     }
 }

@@ -32,6 +32,7 @@ public partial class Match(ISwiftlyCore core) : BasePlugin(core)
         Core.Event.OnTick += OnTick;
         Core.Event.OnClientSteamAuthorize += OnClientSteamAuthorize;
         Core.Event.OnClientDisconnected += OnClientDisconnected;
+        Core.GameEvent.HookPre<EventPlayerDisconnect>(OnPlayerDisconnect);
         Core.GameEvent.HookPost<EventPlayerChat>(OnPlayerChat);
         Natives.CCSGameRules_ChangeTeam.AddHook(OnChangeTeam);
         Natives.CCSBotManager_MaintainBotQuota.AddHook(OnMaintainBotQuota);
