@@ -34,7 +34,7 @@ public partial class Match(ISwiftlyCore core) : BasePlugin(core)
         Core.Event.OnClientDisconnected += OnClientDisconnected;
         Core.GameEvent.HookPre<EventPlayerDisconnect>(OnPlayerDisconnect);
         Core.GameEvent.HookPost<EventPlayerChat>(OnPlayerChat);
-        Natives.CCSGameRules_ChangeTeam.AddHook(OnChangeTeam);
+        Natives.CCSPlayerController_ChangeTeam.AddHook(OnChangeTeam);
         Natives.CCSBotManager_MaintainBotQuota.AddHook(OnMaintainBotQuota);
         Core.Command.Register(LoadMatchCmds, OnMatchLoadCommand);
         Core.Command.Register(["match_status"], OnMatchStatusCommand);
