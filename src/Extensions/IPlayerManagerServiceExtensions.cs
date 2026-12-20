@@ -37,7 +37,7 @@ public static class IPlayerManagerServiceExtensions
         public void KickAllBots(string reason)
         {
             foreach (var player in self.GetAllValidPlayers())
-                if (player.IsFakeClient)
+                if (player.IsBot())
                     player.Kick(reason, ENetworkDisconnectionReason.NETWORK_DISCONNECT_KICKED);
         }
 

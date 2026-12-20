@@ -67,7 +67,7 @@ public partial class Match
                 int humans = 0;
                 IPlayer? botToKick = null;
                 foreach (var player in players)
-                    if (player.IsFakeClient)
+                    if (player.IsBot())
                     {
                         bots++;
                         botToKick ??= player;
@@ -83,7 +83,7 @@ public partial class Match
                     Core.Engine.ExecuteCommand($"bot_add_{team}");
             }
             foreach (var player in Core.PlayerManager.GetSpectators())
-                if (player.IsFakeClient)
+                if (player.IsBot())
                     player.Kick(
                         "Kicked by match_bots' ConVar.",
                         ENetworkDisconnectionReason.NETWORK_DISCONNECT_KICKED

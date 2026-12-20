@@ -31,5 +31,10 @@ public static class IPlayerExtensions
         {
             return Rules.GetPlayerState(self);
         }
+
+        public bool IsBot()
+        {
+            return self.IsFakeClient && !self.ServerSideClient.IsHLTV;
+        }
     }
 }

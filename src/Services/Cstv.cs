@@ -27,7 +27,7 @@ public static class Cstv
         if (@event.HookMode == HookMode.Pre && @event.Command.Arg(0) == "changelevel")
             if (IsRecording())
             {
-                Stop();
+                Stop(restartBroadcast: false);
                 @event.Result = HookResult.Stop;
                 var commandString = @event.Command.GetCommandString;
                 if (commandString != null)
@@ -46,14 +46,28 @@ public static class Cstv
         Runtime.Log($"Demo recording started: {filename}");
     }
 
-    public static void Stop()
+    public static void Stop(bool restartBroadcast = true)
     {
         if (IsRecording())
         {
             Filename = null;
             Runtime.Core.Engine.ExecuteCommand("tv_stoprecord");
             Runtime.Log("Demo recording stopped.");
+            if (restartBroadcast)
+                RestartBroadcast();
         }
+    }
+
+    public static bool IsBroadcasting() =>
+        Runtime.Core.ConVar.Find<bool>("tv_broadcast")?.Value == true;
+
+    private static void RestartBroadcast()
+    {
+        if (!IsEnabled() || !IsBroadcasting())
+            return;
+        Runtime.Core.Engine.ExecuteCommand("tv_broadcast 0");
+        Runtime.Core.Engine.ExecuteCommand("tv_broadcast 1");
+        Runtime.Log("Broadcast restarted.");
     }
 
     public static string? GetFilename() => Filename;
@@ -68,7 +82,7 @@ public static class Cstv
             Runtime.Core.ConVar.Find<int>("tv_record_immediate")?.Value = 1;
             Runtime.Core.ConVar.Find<int>("tv_delay")?.Value = ConVars.TvDelay.Value;
         }
-        else
+        else if (!IsBroadcasting())
             Runtime.Core.ConVar.Find<bool>("tv_enable")?.Value = false;
     }
 }
