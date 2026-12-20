@@ -31,5 +31,14 @@ public static class IPlayerExtensions
         {
             return Rules.GetPlayerState(self);
         }
+
+        /// <summary>
+        /// Whether the player is a bot. The SourceTV client is a fake client too, but kicking it
+        /// shuts SourceTV down, which stops its demo recording and broadcast.
+        /// </summary>
+        public bool IsBot()
+        {
+            return self.IsFakeClient && !self.ServerSideClient.IsHLTV;
+        }
     }
 }
