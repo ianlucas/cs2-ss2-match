@@ -27,7 +27,6 @@ public static class Cstv
         if (@event.HookMode == HookMode.Pre && @event.Command.Arg(0) == "changelevel")
             if (IsRecording())
             {
-                // SourceTV starts broadcasting again on the next map.
                 Stop(restartBroadcast: false);
                 @event.Result = HookResult.Stop;
                 var commandString = @event.Command.GetCommandString;
@@ -62,10 +61,6 @@ public static class Cstv
     public static bool IsBroadcasting() =>
         Runtime.Core.ConVar.Find<bool>("tv_broadcast")?.Value == true;
 
-    /// <summary>
-    /// Starts SourceTV's broadcast again: tv_stoprecord stops it along with the demo, and the game
-    /// starts it again only once tv_broadcast changes or SourceTV starts on a map.
-    /// </summary>
     private static void RestartBroadcast()
     {
         if (!IsEnabled() || !IsBroadcasting())
@@ -87,7 +82,6 @@ public static class Cstv
             Runtime.Core.ConVar.Find<int>("tv_record_immediate")?.Value = 1;
             Runtime.Core.ConVar.Find<int>("tv_delay")?.Value = ConVars.TvDelay.Value;
         }
-        // SourceTV is kept for its broadcast, without recording demos.
         else if (!IsBroadcasting())
             Runtime.Core.ConVar.Find<bool>("tv_enable")?.Value = false;
     }
