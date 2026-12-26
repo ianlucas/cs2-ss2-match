@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 using System.Text;
+using IanLucas;
 using Match.Get5.Events;
 using SwiftlyS2.Shared.Players;
 using SwiftlyS2.Shared.ProtobufDefinitions;
@@ -483,6 +484,18 @@ public static class Rules
     public static void SendEvent(Get5Event data)
     {
         data.Sequence = Sequence++;
+        if (ServerManager.Current is IServerManager serverManager)
+        {
+            Runtime.Log($"ServerManager='{serverManager.Server}' event='{data.EventName}'");
+            serverManager.Emit($"match:{data.EventName}", data);
+        }
+        else
+            SendEventToRemoteLog(data);
+        EventStore?.Enqueue(data);
+    }
+
+    private static void SendEventToRemoteLog(Get5Event data)
+    {
         var url = ConVars.RemoteLogUrl.Value;
         Runtime.Log($"RemoteLogUrl='{url}' event='{data.EventName}'");
         if (url != "")
@@ -494,6 +507,5 @@ public static class Rules
                 headers.Add(ConVars.RemoteLogHeaderKey.Value, ConVars.RemoteLogHeaderValue.Value);
             HttpHelper.SendJson(url, data, headers);
         }
-        EventStore?.Enqueue(data);
     }
 }
