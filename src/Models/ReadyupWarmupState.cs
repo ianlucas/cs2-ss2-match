@@ -61,6 +61,8 @@ public class ReadyupWarmupState : WarmupState
         _matchCancelled = false;
         if (this is not NoneState && ConVars.IsMatchmaking.Value && Rules.IsFirstMap())
             Runtime.Log("The series has begun.", force: true);
+        if (this is not NoneState && Rules.IsLoadedFromFile && Rules.IsFirstMap())
+            Rules.SendEvent(OnReadyForPlayersEvent.Create());
     }
 
     public void OnTick()

@@ -72,6 +72,8 @@ match_result_store true
 
 get5_remote_log_url ""
     URL endpoint for sending match events.
+    Not used while the plugin of CS2 Server Manager is active: events are sent
+    through it instead, named "match:<event>".
 
 get5_remote_log_header_key ""
     Header key name for remote logging requests.
