@@ -39,16 +39,13 @@ public partial class LiveState
     private readonly Dictionary<string, bool> _playerPlayedRound = [];
 
     // When a player takes over a bot, what they do counts for the bot, whose pawn they are using.
-    private static PlayerState? GetCreditedState(CCSPlayerPawn? pawn, IPlayer? player) =>
+    // The pawn isn't read from the event, as SwiftlyS2 crashes if the event's player doesn't exist.
+    private static PlayerState? GetCreditedState(IPlayer? player) =>
         (
-            pawn is { IsValid: true, DesignerName: "player" }
+            player?.PlayerPawn is { IsValid: true } pawn
                 ? pawn.OriginalController.Value?.As<CCSPlayerController>().GetState()
                 : null
         ) ?? player?.GetState();
-
-    // For the events that don't tell the pawn.
-    private static PlayerState? GetCreditedState(IPlayer? player) =>
-        GetCreditedState(player?.Pawn?.As<CCSPlayerPawn>(), player);
 
     public HookResult Stats_OnRoundStart(EventRoundStart @event)
     {
@@ -83,14 +80,16 @@ public partial class LiveState
 
     public HookResult Stats_OnWeaponFire(EventWeaponFire @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (
             playerState != null
             && @event.Weapon != "world"
             && !ItemHelper.IsMeleeDesignerName(@event.Weapon)
         )
             playerState?.Stats
-                .GetWeaponStats(ItemHelper.NormalizeDesignerName(@event.Weapon, @event.UserIdPawn))
+                .GetWeaponStats(
+                    ItemHelper.NormalizeDesignerName(@event.Weapon, @event.UserIdPlayer?.PlayerPawn)
+                )
                 .Shots += 1;
         return HookResult.Continue;
     }
@@ -134,8 +133,8 @@ public partial class LiveState
         if (_isRestoring || Rules.MapEndResult != null)
             return HookResult.Continue;
         var attacker = Runtime.Core.PlayerManager.GetPlayer(@event.Attacker);
-        var attackerState = GetCreditedState(@event.AttackerPawn, attacker);
-        var victimState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var attackerState = GetCreditedState(attacker);
+        var victimState = GetCreditedState(@event.UserIdPlayer);
         if (victimState == null)
             return HookResult.Continue;
         var victimTeam = victimState.Team.CurrentTeam;
@@ -166,10 +165,7 @@ public partial class LiveState
         )
             eventWeapon = lastDamageWeapon;
         var normalizedWeapon = ItemHelper.NormalizeDesignerName(eventWeapon);
-        var assisterState = GetCreditedState(
-            @event.AssisterPawn,
-            Runtime.Core.PlayerManager.GetPlayer(@event.Assister)
-        );
+        var assisterState = GetCreditedState(Runtime.Core.PlayerManager.GetPlayer(@event.Assister));
         if (assisterState != null && assisterState.Team != victimState.Team)
             if (@event.AssistedFlash)
                 assisterState.Stats.FlashbangAssists += 1;
@@ -264,8 +260,8 @@ public partial class LiveState
     public HookResult Stats_OnBombPlanted(EventBombPlanted @event)
     {
         _bombPlantedAt = TimeHelper.Now();
-        _lastPlantedBombZone = @event.UserIdPawn.WhichBombZone;
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        _lastPlantedBombZone = @event.UserIdPlayer?.PlayerPawn?.WhichBombZone;
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
             playerState.Stats.BombPlants += 1;
@@ -276,7 +272,7 @@ public partial class LiveState
 
     public HookResult Stats_OnBombDefused(EventBombDefused @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
             playerState.Stats.BombDefuses += 1;
