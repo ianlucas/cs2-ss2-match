@@ -32,8 +32,6 @@
   "match.round_end_score": "{0} {1} [{2} - {3}] {4}",
   "match.round_end_damage": "{0} Acertou: [{1} / {2} acertos] Recebeu: [{3} / {4} acertos] - {5} ({6} hp)",
   "match.surrender_start": "{0} Uma votação para desistir foi iniciada por {1}. Sua equipe deve alcançar {2} votos dentro de {3} segundos.",
-  "match.surrender_vote": "{0} {1} de {2} voto(s) necessários para desistir.",
-  "match.surrender_fail1": "{0} A desistência por votos falhou. Tente novamente.",
-  "match.surrender_fail2": "{0} Não houve votos suficientes na sua equipe para desistir.",
+  "match.surrender_fail": "{0} Não houve votos suficientes na sua equipe para desistir.",
   "match.surrender_success": "{0} A equipe {1} desistiu."
 }

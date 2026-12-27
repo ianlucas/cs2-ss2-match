@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 using System.Runtime.CompilerServices;
-using Match.Get5.Events;
+using Match.Events;
 using SwiftlyS2.Shared.Events;
 using SwiftlyS2.Shared.GameEventDefinitions;
 using SwiftlyS2.Shared.Misc;
@@ -13,7 +13,7 @@ using SwiftlyS2.Shared.SchemaDefinitions;
 
 namespace Match;
 
-public partial class LiveState : ActiveMatchState
+public partial class LiveState : StartedMatchState
 {
     public override string Name => "live";
     public static readonly List<string> PauseCmds = ["sw_pause", "sw_p", "sw_pausar"];
@@ -21,7 +21,6 @@ public partial class LiveState : ActiveMatchState
     public static readonly List<string> SurrenderCmds = ["sw_gg", "sw_desistir"];
     public long RoundStartedAt = 0;
     public int Round = -1;
-    private bool _isForfeiting = false;
     private uint _lastThrownSmokegrenade = 0;
     private long _bombPlantedAt = 0;
     private int? _lastPlantedBombZone = null;
@@ -34,15 +33,13 @@ public partial class LiveState : ActiveMatchState
     public override void Load()
     {
         Rules.SynchronizeBots();
+        base.Load();
         RegisterCommand(SurrenderCmds, OnSurrenderCommand);
         RegisterCommand(PauseCmds, OnPauseCommand);
         RegisterCommand(UnpauseCmds, OnUnpauseCommand);
         RegisterCommand(["sw_restore"], OnRestoreCommand);
         HookCoreEvent<EventDelegates.OnTick>(OnTick);
         HookCoreEvent<EventDelegates.OnCommandExecuteHook>(OnCommandExecuteHook);
-        HookGameEvent<EventPlayerConnect>(OnPlayerConnect);
-        HookGameEvent<EventPlayerConnectFull>(OnPlayerConnectFull);
-        HookGameEvent<EventRoundPrestart>(OnRoundPrestart);
         HookGameEvent<EventRoundStart>(OnRoundStart);
         HookGameEvent<EventRoundStart>(Stats_OnRoundStart);
         HookGameEvent<EventWeaponFire>(Stats_OnWeaponFire);
@@ -63,33 +60,30 @@ public partial class LiveState : ActiveMatchState
         HookGameEvent<EventRoundMvp>(Stats_OnRoundMvp);
         HookGameEvent<EventRoundEnd>(OnRoundEndPre, HookMode.Pre);
         HookGameEvent<EventRoundEnd>(Stats_OnRoundEnd);
-        HookGameEvent<EventCsWinPanelMatch>(OnCsWinPanelMatch);
-        HookGameEvent<EventPlayerDisconnect>(OnPlayerDisconnect);
         HookGameEvent<EventPlayerDisconnect>(Stats_OnPlayerDisconnect);
         Runtime.Log("Executing live match configuration");
-        Rules.SendEvent(OnGoingLiveEvent.Create());
+        Rules.SendEvent(GoingLiveEvent.Create());
         Config.ExecLive(
             maxRounds: ConVars.MaxRounds.Value,
             otMaxRounds: ConVars.OtMaxRounds.Value,
             isFriendlyPause: ConVars.IsFriendlyPause.Value,
             backupPath: Rules.GetGameBackupPrefix(),
-            restartDelay: Rules.GetTotalMapCount() > 1 ? ConVars.TvDelay.Value : -1
+            restartDelay: Rules.Maps.Count > 1 ? ConVars.TvDelay.Value : -1
         );
         var localize = Runtime.Core.Localizer;
         Runtime.Core.PlayerManager.SendChatRepeat(localize["match.live", Rules.GetChatPrefix()]);
         Runtime.Core.PlayerManager.SendChat(
             localize["match.live_disclaimer", Rules.GetChatPrefix()]
         );
-        Rules.ClearAllSurrenderFlags();
-        if (!ConVars.IsKnifeRoundEnabled.Value)
-            Cstv.Record(Rules.GetDemoFilename());
-        Runtime.Core.PlayerManager.RemovePlayerClans();
-        TryForfeitMatch();
+        Rules.ClearSurrenders();
+        // Keeps recording to the same demo if there was a knife round.
+        Cstv.Record(Rules.GetDemoFilename());
+        Runtime.Core.PlayerManager.ClearClans();
     }
 
     public void OnTick()
     {
-        CheckPauseEvents();
+        DetectPauseChange();
         if (ConVars.ServerGraphicUrl.Value != "")
             foreach (var player in Rules.GetAllPlayers())
             {
@@ -111,11 +105,11 @@ public partial class LiveState : ActiveMatchState
             cts.Cancel();
         _utilityDetonateTimers.Clear();
         foreach (var entityId in _thrownUtilities.Keys.ToList())
-            SendOnUtilityDetonatedEvent(entityId);
+            SendUtilityDetonatedEvent(entityId);
         _thrownUtilities.Clear();
         _lastThrownSmokegrenade = 0;
         _didSmokeExtinguishMolotov.Clear();
-        Rules.SendEvent(OnRoundStartEvent.Create());
+        Rules.SendEvent(RoundStartEvent.Create());
         return HookResult.Continue;
     }
 
@@ -123,7 +117,7 @@ public partial class LiveState : ActiveMatchState
     {
         var playerState = @event.UserIdPlayer?.GetState();
         if (playerState != null)
-            Rules.SendEvent(OnGrenadeThrownEvent.Create(playerState, weapon: @event.Weapon));
+            Rules.SendEvent(GrenadeThrownEvent.Create(playerState, weapon: @event.Weapon));
         return HookResult.Continue;
     }
 
@@ -131,7 +125,7 @@ public partial class LiveState : ActiveMatchState
     {
         var playerState = @event.UserIdPlayer?.GetState();
         if (playerState != null)
-            Rules.SendEvent(OnDecoyStartedEvent.Create(playerState, weapon: "weapon_decoy"));
+            Rules.SendEvent(DecoyStartedEvent.Create(playerState, weapon: "weapon_decoy"));
         return HookResult.Continue;
     }
 
@@ -148,7 +142,7 @@ public partial class LiveState : ActiveMatchState
                 "weapon_hegrenade"
             );
             _utilityDetonateTimers.Add(
-                Runtime.Core.Scheduler.Delay(4, () => SendOnUtilityDetonatedEvent(entityId))
+                Runtime.Core.Scheduler.Delay(4, () => SendUtilityDetonatedEvent(entityId))
             );
         }
         return HookResult.Continue;
@@ -168,7 +162,7 @@ public partial class LiveState : ActiveMatchState
                 "weapon_smokegrenade"
             );
             _utilityDetonateTimers.Add(
-                Runtime.Core.Scheduler.Delay(32, () => SendOnUtilityDetonatedEvent(entityId))
+                Runtime.Core.Scheduler.Delay(32, () => SendUtilityDetonatedEvent(entityId))
             );
         }
         return HookResult.Continue;
@@ -198,7 +192,7 @@ public partial class LiveState : ActiveMatchState
 
     public HookResult OnInfernoExpire(EventInfernoExpire @event)
     {
-        SendOnUtilityDetonatedEvent((uint)@event.EntityID);
+        SendUtilityDetonatedEvent((uint)@event.EntityID);
         return HookResult.Continue;
     }
 
@@ -215,7 +209,7 @@ public partial class LiveState : ActiveMatchState
                 "weapon_flashbang"
             );
             _utilityDetonateTimers.Add(
-                Runtime.Core.Scheduler.Delay(4, () => SendOnUtilityDetonatedEvent(entityId))
+                Runtime.Core.Scheduler.Delay(4, () => SendUtilityDetonatedEvent(entityId))
             );
         }
         return HookResult.Continue;
@@ -297,7 +291,7 @@ public partial class LiveState : ActiveMatchState
 
     public HookResult OnBombExploded(EventBombExploded _)
     {
-        Rules.SendEvent(OnBombExplodedEvent.Create(_lastPlantedBombZone));
+        Rules.SendEvent(BombExplodedEvent.Create(_lastPlantedBombZone));
         return HookResult.Continue;
     }
 
@@ -314,10 +308,10 @@ public partial class LiveState : ActiveMatchState
                 localize[
                     "match.round_end_score",
                     Rules.GetChatPrefix(),
-                    home.FormattedName,
+                    home.DisplayName,
                     home.Score,
                     away.Score,
-                    away.FormattedName
+                    away.DisplayName
                 ]
             );
         foreach (var playerState in Rules.Teams.SelectMany(t => t.Players))
@@ -342,24 +336,24 @@ public partial class LiveState : ActiveMatchState
         return HookResult.Continue;
     }
 
-    public void SendOnUtilityDetonatedEvent(uint entityId)
+    public void SendUtilityDetonatedEvent(uint entityId)
     {
         if (!_thrownUtilities.TryGetValue(entityId, out var thrown))
             return;
         switch (thrown.Weapon)
         {
             case "weapon_hegrenade":
-                Rules.SendEvent(OnHEGrenadeDetonatedEvent.Create(thrown));
+                Rules.SendEvent(HEGrenadeDetonatedEvent.Create(thrown));
                 break;
             case "weapon_flashbang":
-                Rules.SendEvent(OnFlashbangDetonatedEvent.Create(thrown));
+                Rules.SendEvent(FlashbangDetonatedEvent.Create(thrown));
                 break;
             case "weapon_molotov":
-                Rules.SendEvent(OnMolotovDetonatedEvent.Create(thrown));
+                Rules.SendEvent(MolotovDetonatedEvent.Create(thrown));
                 break;
             case "weapon_smokegrenade":
                 Rules.SendEvent(
-                    OnSmokeGrenadeDetonatedEvent.Create(
+                    SmokeGrenadeDetonatedEvent.Create(
                         thrown.RoundNumber,
                         thrown.RoundTime,
                         thrown.Player,

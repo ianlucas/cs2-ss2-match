@@ -10,10 +10,9 @@ using SwiftlyS2.Shared.Misc;
 
 namespace Match;
 
-public class BaseState
+public abstract class BaseState
 {
-    public virtual string Name { get; set; } = "default_state";
-    protected bool _matchCancelled = false;
+    public abstract string Name { get; }
     private readonly List<Guid> _commands = [];
     private readonly List<Guid> _gameEvents = [];
     private readonly List<Action> _coreEvents = [];

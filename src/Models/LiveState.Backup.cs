@@ -6,7 +6,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using Match.Get5.Events;
+using Match.Events;
 using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.Events;
 using SwiftlyS2.Shared.Misc;
@@ -136,7 +136,7 @@ public partial class LiveState
                 force: true
             );
             PrepareForRestore(int.Parse(match.Groups[1].Value));
-            Rules.SendEvent(OnBackupRestoreEvent.Create(path));
+            Rules.SendEvent(BackupRestoredEvent.Create(path));
         }
         else
             Runtime.Log(
@@ -147,12 +147,9 @@ public partial class LiveState
 
     public void OnRestoreCommand(ICommandContext context)
     {
-        var player = context.Sender;
-        if (
-            player != null
-            && !Runtime.Core.Permission.PlayerHasPermissions(player.SteamID, ["@css/config"])
-        )
+        if (!context.IsSentByAdmin())
             return;
+        var player = context.Sender;
         if (context.Args.Length != 1)
         {
             player?.SendChat(
@@ -169,13 +166,13 @@ public partial class LiveState
                 message: Runtime.Core.Localizer[
                     "match.admin_restore",
                     Rules.GetChatPrefix(true),
-                    player?.Controller.PlayerName ?? "Console"
+                    context.GetSenderName()
                 ]
             );
             // Besides a missing file, `mp_backup_restore_load_file` only fails without the
             // `-allow_round_backup_files` launch option, which saving the file also needed.
             PrepareForRestore(roundAsInt);
-            Rules.SendEvent(OnBackupRestoreEvent.Create(filename));
+            Rules.SendEvent(BackupRestoredEvent.Create(filename));
             Runtime.Core.Engine.ExecuteCommand(
                 $"mp_backup_restore_load_file \"{Rules.GetGameBackupPrefix()}_round{round}.txt\""
             );

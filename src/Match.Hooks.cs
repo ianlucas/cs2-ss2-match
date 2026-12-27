@@ -18,19 +18,8 @@ public partial class Match
         return (thisPtr, team) =>
         {
             var controller = Core.Memory.ToSchemaClass<CCSPlayerController>(thisPtr);
-            if (controller.ToPlayer()?.IsFakeClient == false)
-            {
-                var playerState = controller.GetState();
-                if (Rules.AreTeamsLocked())
-                    if (playerState != null)
-                    {
-                        var currentTeam = (int)playerState.Team.CurrentTeam;
-                        if (team != currentTeam)
-                            team = currentTeam;
-                    }
-                    else
-                        team = (int)Team.Spectator;
-            }
+            if (Rules.AreTeamsLocked && controller.ToPlayer()?.IsFakeClient == false)
+                team = (int)Rules.GetLockedTeam(controller.GetState());
             next()(thisPtr, team);
         };
     }
@@ -43,14 +32,15 @@ public partial class Match
         {
             if (!ConVars.IsBots.Value)
             {
-                if (DidKickBots)
+                if (_didKickBots)
                     return;
                 Core.PlayerManager.KickAllBots("Kicked by match_bots' ConVar.");
-                DidKickBots = true;
+                _didKickBots = true;
                 return;
             }
-            var connectedHumans = Core.PlayerManager.GetActualPlayers();
-            if (!connectedHumans.Any() && Rules.State is ReadyupWarmupState or SeriesEndedState)
+            var isWaitingForPlayers =
+                Rules.State is ReadyupWarmupState && !Core.PlayerManager.GetHumans().Any();
+            if (Rules.State is IdleState || isWaitingForPlayers)
             {
                 Core.PlayerManager.KickAllBots("Kicked by match_bots' ConVar.");
                 return;

@@ -18,18 +18,13 @@ public static class IPlayerManagerServiceExtensions
             return self.GetAllPlayers().FirstOrDefault(p => p.SteamID == steamID);
         }
 
-        public IEnumerable<IPlayer> GetAliveInTeam(Team team)
+        public IEnumerable<IPlayer> GetHumansInTeams()
         {
-            return self.GetAlive().Where(p => p.Controller.Team == team);
-        }
-
-        public IEnumerable<IPlayer> GetPlayersInTeams()
-        {
-            return self.GetActualPlayers()
+            return self.GetHumans()
                 .Where(p => p.Pawn?.TeamNum == (int)Team.CT || p.Pawn?.TeamNum == (int)Team.T);
         }
 
-        public IEnumerable<IPlayer> GetActualPlayers()
+        public IEnumerable<IPlayer> GetHumans()
         {
             return self.GetAllValidPlayers().Where(p => !p.IsFakeClient);
         }
@@ -47,7 +42,7 @@ public static class IPlayerManagerServiceExtensions
         }
 
         // Players still loading are not valid yet, but have to go too.
-        public void KickAllPlayers(string reason)
+        public void KickAllHumans(string reason)
         {
             foreach (var player in self.GetAllPlayers())
                 if (!player.IsFakeClient)
@@ -62,11 +57,11 @@ public static class IPlayerManagerServiceExtensions
             Runtime.Core.GameEvent.Fire<EventNextlevelChanged>();
         }
 
-        public void RemovePlayerClans()
+        public void ClearClans()
         {
             bool didUpdatePlayers = false;
-            foreach (var player in self.GetActualPlayers())
-                if (player.SetPlayerClan(""))
+            foreach (var player in self.GetHumans())
+                if (player.SetClan(""))
                     didUpdatePlayers = true;
             if (didUpdatePlayers)
                 self.UpdateScoreboard();

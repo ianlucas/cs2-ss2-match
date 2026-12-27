@@ -13,7 +13,7 @@
   "match.not_ready": "NOT READY",
   "match.ready": "READY",
   "match.match_waiting_team": "[red]{0} {1} must be ready within {2} or they will forfeit the match.",
-  "match.match_waiting_players": "[red]{0} Teams must be ready within {1} or the match will end in a tie.",
+  "match.match_waiting_players": "[red]{0} Teams must be ready within {1} or the match will be cancelled.",
   "match.forfeit_start": "[red]{0} Team {1} has no connected players and will forfeit in {2} seconds.",
   "match.commands": "{0} Available commands:",
   "match.commands_needed": "We need {0} ready player(s) to start the match",
@@ -32,8 +32,6 @@
   "match.round_end_score": "{0} {1} [{2} - {3}] {4}",
   "match.round_end_damage": "{0} To: [{1} / {2} hits] From: [{3} / {4} hits] - {5} ({6} hp)",
   "match.surrender_start": "{0} A vote to surrender was initiated by {1}. Your team must reach {2} votes within {3} seconds.",
-  "match.surrender_vote": "{0} {1} of {2} required surrender votes have been cast.",
-  "match.surrender_fail1": "{0} Surrender failed. Please try again.",
-  "match.surrender_fail2": "{0} Not enough players on your team voted to surrender.",
+  "match.surrender_fail": "{0} Not enough players on your team voted to surrender.",
   "match.surrender_success": "{0} Team {1} surrendered."
 }

@@ -13,6 +13,7 @@ public static class Config
             "bot_join_after_player 0",
             "bot_quota_mode fill",
             "mp_autokick 0",
+            "mp_spectators_max 20",
             "mp_autoteambalance 0",
             "mp_buy_allow_grenades 0",
             "mp_ct_default_secondary weapon_hkp2000",
@@ -69,7 +70,7 @@ public static class Config
             "mp_teamcashawards 0",
             // Team lock convars
             "mp_force_pick_time 0",
-            "sv_disable_teamselect_menu 0",
+            "sv_disable_teamselect_menu 1",
             // Backup convars
             $"mp_backup_round_file \"\"",
             // ...then run these
@@ -201,6 +202,9 @@ public static class Config
             "mp_team_timeout_ot_max 1",
             "mp_technical_timeout_duration_s 120",
             "mp_team_timeout_time 30",
+            // Team lock convars
+            "mp_force_pick_time 0",
+            "sv_disable_teamselect_menu 1",
             // Demo settings
             $"mp_match_restart_delay {(restartDelay > -1 ? restartDelay + 5 : 25)}",
             // ...then end warmup.

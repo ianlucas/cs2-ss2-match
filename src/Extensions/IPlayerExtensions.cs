@@ -11,7 +11,7 @@ public static class IPlayerExtensions
 {
     extension(IPlayer self)
     {
-        public bool SetPlayerClan(string clan)
+        public bool SetClan(string clan)
         {
             if (self.Controller.Clan != clan)
             {
