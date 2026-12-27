@@ -126,7 +126,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnDecoyStarted(EventDecoyStarted @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPlayer);
+        var playerState = GetThrowerState(@event.EntityID, @event.UserIdPlayer);
         if (playerState != null)
             Rules.SendEvent(DecoyStartedEvent.Create(playerState, weapon: "weapon_decoy"));
         return HookResult.Continue;
@@ -134,7 +134,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnHegrenadeDetonate(EventHegrenadeDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPlayer);
+        var playerState = GetThrowerState(@event.EntityID, @event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
@@ -153,7 +153,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnSmokegrenadeDetonate(EventSmokegrenadeDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPlayer);
+        var playerState = GetThrowerState(@event.EntityID, @event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
@@ -174,9 +174,7 @@ public partial class LiveState : StartedMatchState
     public HookResult OnInfernoStartburn(EventInfernoStartburn @event)
     {
         var entity = Runtime.Core.EntitySystem.GetEntityByIndex<CBaseEntity>((uint)@event.EntityID);
-        var pawn = entity?.OwnerEntity.Value?.As<CCSPlayerPawn>();
-        var controller = pawn?.Controller.Value?.As<CCSPlayerController>();
-        var playerState = controller?.GetState();
+        var playerState = GetThrowerState(@event.EntityID);
         if (entity != null && playerState != null)
             _thrownUtilities[entity.Index] = new(
                 Rules.GetRoundNumber(),
@@ -204,7 +202,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnFlashbangDetonate(EventFlashbangDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPlayer);
+        var playerState = GetThrowerState(@event.EntityID, @event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
@@ -226,12 +224,15 @@ public partial class LiveState : StartedMatchState
     ) =>
         (a1, a2) =>
         {
-            var ret = next()(a1, a2);
             var victimPawn = Runtime.Core.Memory.ToSchemaClass<CCSPlayerPawn>(a1);
-            if (victimPawn.DesignerName != "player")
-                return ret;
             ref CTakeDamageResult result = ref Unsafe.AsRef<CTakeDamageResult>((void*)a2);
             var info = result.OriginatingInfo;
+            // Has to be known by the time the victim's death is handled.
+            if (victimPawn.DesignerName == "player")
+                Stats_TrackAttacker(victimPawn, info->Attacker.Value);
+            var ret = next()(a1, a2);
+            if (victimPawn.DesignerName != "player")
+                return ret;
             var attacker = info->Attacker;
             if (attacker.Value?.DesignerName != "player")
                 return ret;
