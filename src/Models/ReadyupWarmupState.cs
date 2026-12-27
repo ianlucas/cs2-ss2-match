@@ -155,7 +155,7 @@ public class ReadyupWarmupState : ActiveMatchState
             return;
         Runtime.Log($"{player.Controller.PlayerName} sent !ready.");
         var playerState = player.GetState();
-        if (playerState == null && !Rules.IsMatchLoaded)
+        if (playerState == null && !Rules.IsMatchLoaded && player.SteamID != 0)
         {
             var team = Rules.GetTeamByStartingSide(player.Controller.Team);
             if (team?.CanAddPlayer() == true)
@@ -189,7 +189,7 @@ public class ReadyupWarmupState : ActiveMatchState
             return;
         if (!Rules.IsMatchLoaded)
             foreach (var player in Runtime.Core.PlayerManager.GetHumansInTeams())
-                if (player.GetState() == null)
+                if (player.GetState() == null && player.SteamID != 0)
                     Rules.GetTeamByStartingSide(player.Controller.Team)?.AddPlayer(player);
         foreach (var player in Rules.GetAllPlayers())
             player.IsReady = true;

@@ -85,7 +85,7 @@ public static partial class Rules
 
     public static PlayerState? GetPlayerStateFromSteamID(ulong steamId)
     {
-        return GetAllPlayers().FirstOrDefault(p => p.SteamID == steamId);
+        return GetAllPlayers().FirstOrDefault(p => !p.IsBot && p.SteamID == steamId);
     }
 
     public static PlayerState? GetBotStateFromName(string name)
@@ -95,8 +95,13 @@ public static partial class Rules
 
     public static PlayerState? GetPlayerState(IPlayer player)
     {
+        // With strict Steam auth, SwiftlyS2 has no SteamID for those whose auth is pending or failed.
+        // It also fails when Steam cancels the ticket of someone already playing, e.g. if their game
+        // crashes, so they're found by their session.
         if (!player.IsFakeClient)
-            return GetPlayerStateFromSteamID(player.SteamID);
+            return player.SteamID != 0
+                ? GetPlayerStateFromSteamID(player.SteamID)
+                : GetAllPlayers().FirstOrDefault(p => !p.IsBot && p.SessionId == player.SessionId);
         // Bot controllers only exist after ClientPutInServer, which runs after player_connect.
         return player.Controller is { IsValid: true } controller
             ? GetBotStateFromName(controller.PlayerName)
@@ -104,7 +109,9 @@ public static partial class Rules
     }
 
     public static ulong GetEventSteamID(IPlayer player) =>
-        player.IsFakeClient ? GetBotSteamID(player.Controller.PlayerName) : player.SteamID;
+        player.IsFakeClient ? GetBotSteamID(player.Controller.PlayerName)
+        : player.SteamID != 0 ? player.SteamID
+        : player.GetState()?.SteamID ?? 0;
 
     public static ulong GetBotSteamID(string name)
     {

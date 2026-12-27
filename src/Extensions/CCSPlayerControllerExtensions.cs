@@ -13,9 +13,11 @@ public static class CCSPlayerControllerExtensions
     {
         public PlayerState? GetState()
         {
-            return self.SteamID == 0
-                ? Rules.GetBotStateFromName(self.PlayerName)
-                : Rules.GetPlayerStateFromSteamID(self.SteamID);
+            if (self.SteamID != 0)
+                return Rules.GetPlayerStateFromSteamID(self.SteamID);
+            return self.ToPlayer() is { IsFakeClient: false } player
+                ? player.GetState()
+                : Rules.GetBotStateFromName(self.PlayerName);
         }
     }
 }
