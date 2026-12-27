@@ -57,6 +57,14 @@ public partial class Match
         var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
         if (player != null && !player.IsFakeClient)
         {
+            if (Rules.State is SeriesEndedState)
+            {
+                player.Kick(
+                    Rules.SeriesEndedKickReason,
+                    ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
+                );
+                return;
+            }
             var playerState = player.GetState();
             if (playerState != null)
             {

@@ -47,10 +47,10 @@ public static class IPlayerManagerServiceExtensions
         }
 
         // Players still loading are not valid yet, but have to go too.
-        public void KickAllPlayersExceptAdmins(string reason)
+        public void KickAllPlayers(string reason)
         {
             foreach (var player in self.GetAllPlayers())
-                if (!player.IsFakeClient && !player.IsRootAdmin())
+                if (!player.IsFakeClient)
                     player.Kick(
                         reason,
                         ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
