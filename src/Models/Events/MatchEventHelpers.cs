@@ -30,7 +30,7 @@ public static class MatchEventHelpers
                 {
                     steamid = player.EventSteamID.ToString(),
                     name = player.Name,
-                    stats = player.Stats,
+                    stats = player.Stats.Clone(),
                     is_bot = player.IsBot,
                     ping = player.Handle?.Controller.Ping,
                 })
