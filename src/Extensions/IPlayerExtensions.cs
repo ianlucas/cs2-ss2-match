@@ -23,9 +23,10 @@ public static class IPlayerExtensions
             return false;
         }
 
+        // Of their own pawn, even while someone else controls it.
         public int GetHealth()
         {
-            return self.Controller.GetHealth();
+            return Math.Max(self.PlayerPawn?.Health ?? 0, 0);
         }
 
         public PlayerState? GetState()

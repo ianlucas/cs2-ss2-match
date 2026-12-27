@@ -235,13 +235,12 @@ public partial class LiveState : StartedMatchState
             var attacker = info->Attacker;
             if (attacker.Value?.DesignerName != "player")
                 return ret;
-            var victimController = victimPawn.OriginalController.Value?.As<CCSPlayerController>();
-            var victimState = victimController?.GetState();
+            var victimState = victimPawn.OriginalController.Value?.GetState();
             var attackerPawn = attacker.Value?.As<CCSPlayerPawn>();
             var attackerController =
                 attackerPawn?.OriginalController.Value?.As<CCSPlayerController>();
             var attackerState = attackerController?.GetState();
-            if (victimController == null || victimState == null || attackerState == null)
+            if (victimState == null || attackerState == null)
                 return ret;
             var inflictor = info->Inflictor.Value?.As<CBaseEntity>();
             var weaponDesignerName = info->GetInflictorDesignerName();
@@ -255,7 +254,7 @@ public partial class LiveState : StartedMatchState
             )
             {
                 var victim = utility.GetValueOrDefault(victimState.Key, new(victimState));
-                if (victimController.GetHealth() <= 0)
+                if (victimPawn.Health <= 0)
                     victim.Killed = true;
                 victim.Damage += damage;
                 victim.FriendlyFire = isFriendlyFire;
