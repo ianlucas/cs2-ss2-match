@@ -109,7 +109,9 @@ public partial class LiveState : StartedMatchState
         _thrownUtilities.Clear();
         _lastThrownSmokegrenade = 0;
         _didSmokeExtinguishMolotov.Clear();
-        Rules.SendEvent(RoundStartEvent.Create());
+        // The next map starts a round before the state changes.
+        if (Rules.MapEndResult == null)
+            Rules.SendEvent(RoundStartEvent.Create());
         return HookResult.Continue;
     }
 

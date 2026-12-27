@@ -129,6 +129,10 @@ public static partial class Rules
             if (player.Handle != null && !connectedBots.Contains(player.Handle))
                 player.Handle = null;
 
+        // The bots that join while the map changes belong to the next one.
+        if (MapEndResult != null)
+            return;
+
         bool changed = false;
         foreach (var bot in bots)
         {
@@ -276,12 +280,16 @@ public static partial class Rules
         {
             team.Stats = new();
             team.ForfeitsAt = null;
+            // The game replaces the bots on every map, they're added back once the match goes live.
+            foreach (var bot in team.Players.Where(p => p.IsBot).ToList())
+                bot.LeaveTeam();
             foreach (var player in team.Players)
             {
-                player.IsReady = player.IsBot;
+                player.IsReady = false;
                 player.Stats = new(player.EventSteamID);
             }
         }
+        RebuildDamageReports();
     }
 
     public static void ResetStats()

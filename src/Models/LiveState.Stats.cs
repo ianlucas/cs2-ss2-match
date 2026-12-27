@@ -60,7 +60,7 @@ public partial class LiveState
         foreach (var player in Rules.GetAllPlayers())
         {
             _roundKills[player.Key] = 0;
-            if (player.Handle != null)
+            if (player.Handle != null && Rules.MapEndResult == null)
             {
                 player.Stats.RoundsPlayed += 1;
                 _playerPlayedRound[player.Key] = true;
@@ -120,7 +120,8 @@ public partial class LiveState
 
     public HookResult Stats_OnPlayerDeath(EventPlayerDeath @event)
     {
-        if (_isRestoring)
+        // Changing the map kills the players that are still in it.
+        if (_isRestoring || Rules.MapEndResult != null)
             return HookResult.Continue;
         var attacker = Runtime.Core.PlayerManager.GetPlayer(@event.Attacker);
         var attackerState = attacker?.GetState();
