@@ -46,6 +46,17 @@ public static class IPlayerManagerServiceExtensions
                     player.Kick(reason, ENetworkDisconnectionReason.NETWORK_DISCONNECT_KICKED);
         }
 
+        // Players still loading are not valid yet, but have to go too.
+        public void KickAllPlayers(string reason)
+        {
+            foreach (var player in self.GetAllPlayers())
+                if (!player.IsFakeClient)
+                    player.Kick(
+                        reason,
+                        ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
+                    );
+        }
+
         public void UpdateScoreboard()
         {
             Runtime.Core.GameEvent.Fire<EventNextlevelChanged>();
