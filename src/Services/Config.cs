@@ -7,6 +7,8 @@ namespace Match;
 
 public static class Config
 {
+    public const int MatchRestartDelay = 25;
+
     public static void ExecWarmup(int warmupTime = -1, bool isLockTeams = false) =>
         Runtime.Core.Engine.ExecuteCommand([
             "bot_chatter off",
@@ -206,7 +208,7 @@ public static class Config
             "mp_force_pick_time 0",
             "sv_disable_teamselect_menu 1",
             // Demo settings
-            $"mp_match_restart_delay {(restartDelay > -1 ? restartDelay + 5 : 25)}",
+            $"mp_match_restart_delay {(restartDelay > -1 ? restartDelay + 5 : MatchRestartDelay)}",
             // ...then end warmup.
             "mp_warmup_end",
             "mp_warmup_pausetimer 0",
