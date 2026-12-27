@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-using Match.Get5.Events;
+using Match.Events;
 using SwiftlyS2.Shared.GameEventDefinitions;
 using SwiftlyS2.Shared.Misc;
 using SwiftlyS2.Shared.Natives;
@@ -11,12 +11,13 @@ using SwiftlyS2.Shared.Players;
 
 namespace Match;
 
-public class KnifeRoundState : ReadyupWarmupState
+public class KnifeRoundState : StartedMatchState
 {
     public override string Name => "knife";
 
     public override void Load()
     {
+        base.Load();
         Rules.KnifeRoundWinner = null;
         HookGameEvent<EventRoundStart>(OnRoundStart);
         AddHook(Natives.CCSPlayerPawnBase_IncrementNumMVPs, OnIncrementNumMVPs);
@@ -27,15 +28,18 @@ public class KnifeRoundState : ReadyupWarmupState
         Runtime.Log("Executing knife round configuration");
         Config.ExecKnife();
         Cstv.Record(Rules.GetDemoFilename());
-        Runtime.Core.PlayerManager.RemovePlayerClans();
+        Runtime.Core.PlayerManager.ClearClans();
     }
 
-    private uint? TryGetKnifeWinnerReason()
+    private static uint? DecideWinner()
     {
+        // A forfeit ends the match, instead of the knife round.
+        if (Rules.Teams.Any(t => t.IsSurrendered))
+            return null;
         var winner = Runtime.Core.EntitySystem.GetGameRules()?.DetermineWinnerBySurvival();
         if (winner == null)
             return null;
-        Rules.KnifeRoundWinner = Rules.GetTeam(winner.Value);
+        Rules.KnifeRoundWinner = Rules.GetTeamByStartingSide(winner.Value);
         return (uint)(winner == Team.T ? RoundEndReason.TerroristsWin : RoundEndReason.CTsWin);
     }
 
@@ -50,7 +54,7 @@ public class KnifeRoundState : ReadyupWarmupState
             Runtime.Core.PlayerManager.SendChatRepeat(
                 Runtime.Core.Localizer["match.knife", Rules.GetChatPrefix()]
             );
-            Rules.SendEvent(OnKnifeRoundStartedEvent.Create());
+            Rules.SendEvent(KnifeRoundStartedEvent.Create());
         }
         return HookResult.Continue;
     }
@@ -64,7 +68,7 @@ public class KnifeRoundState : ReadyupWarmupState
     ) =>
         (a1, a2, a3, a4) =>
         {
-            if (TryGetKnifeWinnerReason() is uint reason)
+            if (DecideWinner() is uint reason)
                 a3 = reason;
             next()(a1, a2, a3, a4);
         };
@@ -74,7 +78,7 @@ public class KnifeRoundState : ReadyupWarmupState
     ) =>
         (a1, a2, a3, a4) =>
         {
-            if (TryGetKnifeWinnerReason() is uint reason)
+            if (DecideWinner() is uint reason)
                 a2 = reason;
             next()(a1, a2, a3, a4);
         };

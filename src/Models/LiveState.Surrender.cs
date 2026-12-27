@@ -4,83 +4,65 @@
  *--------------------------------------------------------------------------------------------*/
 
 using SwiftlyS2.Shared.Commands;
-using SwiftlyS2.Shared.Natives;
-using SwiftlyS2.Shared.Players;
 
 namespace Match;
 
 public partial class LiveState
 {
-    private PlayerTeam? _surrendingTeam;
+    private PlayerTeam? _surrenderingTeam;
     private bool _canSurrender = false;
 
     public void OnSurrenderCommand(ICommandContext context)
     {
-        var player = context.Sender;
-        var playerState = player?.GetState();
-        if (
-            playerState != null
-            && _canSurrender
-            && (_surrendingTeam == null || _surrendingTeam == playerState.Team)
-            && !playerState.Team.SurrenderVotes.Contains(playerState.SteamID)
-        )
+        var player = context.Sender?.GetState();
+        if (player == null || !_canSurrender)
+            return;
+        var team = player.Team;
+        // One team votes at a time.
+        if (_surrenderingTeam != null && _surrenderingTeam != team)
+            return;
+        if (team.SurrenderVotes.Contains(player.SteamID))
+            return;
+        team.SurrenderVotes.Add(player.SteamID);
+        var neededVotes = team.Players.Count(p => !p.IsBot && p.Handle != null);
+        if (team.SurrenderVotes.Count >= neededVotes)
+            Surrender(team);
+        else if (_surrenderingTeam == null)
         {
-            _surrendingTeam = playerState.Team;
-            playerState.Team.SurrenderVotes.Add(playerState.SteamID);
-            var neededVotes = playerState.Team.Players.Count(p => p.Handle != null);
-            var timerName = $"SurrenderTimeout_Team{playerState.Team.Index}";
-            if (playerState.Team.SurrenderVotes.Count >= neededVotes)
-            {
-                if (!_canSurrender)
-                    return;
-                Timers.Clear(timerName);
-                Runtime.Core.PlayerManager.SendChat(
-                    Runtime.Core.Localizer[
-                        "match.surrender_success",
-                        Rules.GetChatPrefix(),
-                        playerState.Team.FormattedName
-                    ]
-                );
-                playerState.Team.IsSurrended = true;
-                playerState.Team.Score = 0;
-                playerState.Team.Opposition.Score = 1;
-                Runtime.Log("Terminating match due to team surrender");
-                Runtime
-                    .Core.EntitySystem.GetGameRules()
-                    ?.TerminateRound(
-                        playerState.Team.CurrentTeam == Team.T
-                            ? RoundEndReason.TerroristsSurrender
-                            : RoundEndReason.CTsSurrender,
-                        0
-                    );
-            }
-            else if (playerState.Team.SurrenderVotes.Count == 1)
-            {
-                playerState.Team.SendChat(
-                    Runtime.Core.Localizer[
-                        "match.surrender_start",
-                        Rules.GetChatPrefix(),
-                        playerState.Name,
-                        neededVotes,
-                        ConVars.SurrenderTimeout.Value
-                    ]
-                );
-                Timers.Set(timerName, ConVars.SurrenderTimeout.Value, () =>
-                {
-                    _surrendingTeam = null;
-                    var hadAllSurrenderVotes =
-                        playerState.Team.SurrenderVotes.Count == playerState.Team.Players.Count;
-                    playerState.Team.SurrenderVotes.Clear();
-                    playerState.Team.SendChat(
-                        Runtime.Core.Localizer[
-                            hadAllSurrenderVotes
-                                ? "match.surrender_fail1"
-                                : "match.surrender_fail2",
-                            Rules.GetChatPrefix()
-                        ]
-                    );
-                });
-            }
+            _surrenderingTeam = team;
+            team.SendChat(
+                Runtime.Core.Localizer[
+                    "match.surrender_start",
+                    Rules.GetChatPrefix(),
+                    player.Name,
+                    neededVotes,
+                    ConVars.SurrenderTimeout.Value
+                ]
+            );
+            Timers.Set("SurrenderTimeout", ConVars.SurrenderTimeout.Value, () =>
+                OnSurrenderTimeout(team)
+            );
         }
+    }
+
+    private static void Surrender(PlayerTeam team)
+    {
+        Runtime.Core.PlayerManager.SendChat(
+            Runtime.Core.Localizer[
+                "match.surrender_success",
+                Rules.GetChatPrefix(),
+                team.DisplayName
+            ]
+        );
+        team.Score = 0;
+        team.Opposition.Score = 1;
+        ForfeitMap(team);
+    }
+
+    private void OnSurrenderTimeout(PlayerTeam team)
+    {
+        _surrenderingTeam = null;
+        team.SurrenderVotes.Clear();
+        team.SendChat(Runtime.Core.Localizer["match.surrender_fail", Rules.GetChatPrefix()]);
     }
 }

@@ -11,14 +11,9 @@ public static class ISwiftlyCoreExtensions
 {
     extension(ISwiftlyCore self)
     {
-        public string GetConfigConVarPath(string path = "")
-        {
-            return $"addons/swiftlys2/configs/Match{path}";
-        }
-
         public string GetConfigPath(string path = "")
         {
-            return self.GetCSGOPath(self.GetConfigConVarPath(path));
+            return self.GetCSGOPath($"addons/swiftlys2/configs/Match{path}");
         }
 
         public string GetCSGOPath(string path = "")

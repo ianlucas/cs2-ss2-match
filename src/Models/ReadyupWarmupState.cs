@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-using Match.Get5.Events;
+using Match.Events;
 using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.Events;
 using SwiftlyS2.Shared.GameEventDefinitions;
@@ -11,67 +11,57 @@ using SwiftlyS2.Shared.Misc;
 
 namespace Match;
 
-public class ReadyupWarmupState : WarmupState
+// Waits for players to ready up. In a scrim anyone can take a team and ready up, which puts them in
+// the match, while a loaded match has its players defined already.
+public class ReadyupWarmupState : ActiveMatchState
 {
     public override string Name => "warmup";
     public static readonly List<string> ReadyCmds = ["sw_ready", "sw_r", "sw_pronto"];
     public static readonly List<string> UnreadyCmds = ["sw_unready", "sw_ur", "sw_naopronto"];
-    private long _warmupStart = 0;
-    private static bool IsBo1 => Rules.GetTotalMapCount() < 2;
+    private readonly long _startedAt = TimeHelper.NowSeconds();
+
+    private long ReadyTimeLeft =>
+        Math.Max(0, ConVars.ReadyTimeout.Value - (TimeHelper.NowSeconds() - _startedAt));
+
+    // The map can already be over, as a team that doesn't ready up in time forfeits it.
+    private static bool CanStart =>
+        Rules.MapEndResult == null && !Rules.Teams.Any(t => t.IsSurrendered);
 
     public override void Load()
     {
-        Runtime.Log($"Matchmaking mode: {Rules.IsMatchmaking()}");
         Cstv.Stop();
-        Cstv.Set(ConVars.IsTvRecord.Value);
-        if (Rules.EnsureCorrectMap())
-            return /* Map will be changed. */
-            ;
+        Cstv.SetEnabled(ConVars.IsTvRecord.Value);
+        if (Rules.ChangeMapIfNeeded())
+            return;
         base.Load();
         HookCoreEvent<EventDelegates.OnTick>(OnTick);
         HookGameEvent<EventPlayerSpawn>(OnPlayerSpawn);
         HookGameEvent<EventPlayerTeam>(OnPlayerTeam);
         HookGameEvent<EventPlayerDisconnect>(OnPlayerDisconnect);
-        HookGameEvent<EventRoundPrestart>(OnRoundPrestart);
-        HookGameEvent<EventCsWinPanelMatch>(OnCsWinPanelMatch);
         RegisterCommand(ReadyCmds, OnReadyCommand);
         RegisterCommand(UnreadyCmds, OnUnreadyCommand);
-        Rules.ResetTeamsForNewMatch();
-        if (this is not NoneState && ConVars.IsMatchmaking.Value)
-        {
-            var nextMap = Rules.GetNextMap();
-            Runtime.Core.ConVar.Find<string>("nextlevel")?.Value = nextMap?.MapName ?? "";
-            _warmupStart = TimeHelper.NowSeconds();
-            if (IsBo1)
-            {
-                Timers.SetEverySecond("ReadyStatusReminder", SendReadyStatusReminder);
-                Timers.Set(
-                    "MatchmakingReadyTimeout",
-                    ConVars.MatchmakingReadyTimeout.Value,
-                    OnMatchCancelled
-                );
-            }
-        }
+        RegisterCommand(["sw_start"], OnStartCommand);
+        Rules.ResetTeamsForMap();
         Timers.SetEveryChatInterval("WarmupInstructions", SendWarmupInstructions);
         Runtime.Log("Executing warm-up commands...");
-        Config.ExecWarmup(
-            warmupTime: Rules.IsMatchmaking() && IsBo1 ? ConVars.MatchmakingReadyTimeout.Value : -1,
-            isLockTeams: Rules.AreTeamsLocked()
-        );
-        _matchCancelled = false;
-        if (this is not NoneState && ConVars.IsMatchmaking.Value && Rules.IsFirstMap())
-            Runtime.Log("The series has begun.", force: true);
-        if (this is not NoneState && Rules.IsLoadedFromFile && Rules.IsFirstMap())
-            Rules.SendEvent(OnReadyForPlayersEvent.Create());
+        EnterWarmup(warmupTime: Rules.IsMatchLoaded ? ConVars.ReadyTimeout.Value : -1);
+        if (!Rules.IsMatchLoaded)
+            return;
+        // Every map of the series has to start in time.
+        Timers.SetEverySecond("ReadyTimeoutReminder", SendReadyTimeoutReminder);
+        Timers.Set("ReadyTimeout", ConVars.ReadyTimeout.Value, OnReadyTimeout);
+        Rules.SetNextLevel(Rules.GetNextMap());
+        Rules.EnforceLockedTeams();
+        if (Rules.GetCurrentMapIndex() == 0)
+            Rules.SendEvent(ReadyForPlayersEvent.Create());
     }
 
     public void OnTick()
     {
         bool didUpdatePlayers = false;
-        foreach (var player in Runtime.Core.PlayerManager.GetPlayersInTeams())
+        foreach (var player in Runtime.Core.PlayerManager.GetHumansInTeams())
             if (
-                !player.IsFakeClient
-                && player.SetPlayerClan(
+                player.SetClan(
                     Runtime.Core.Localizer[
                         player.GetState()?.IsReady == true ? "match.ready" : "match.not_ready"
                     ]
@@ -84,143 +74,140 @@ public class ReadyupWarmupState : WarmupState
 
     public void SendWarmupInstructions()
     {
-        var needed = Rules.GetNeededPlayersCount() - Rules.GetReadyPlayersCount();
-        foreach (var player in Runtime.Core.PlayerManager.GetPlayersInTeams())
+        var needed = Rules.GetNeededPlayerCount() - Rules.GetReadyPlayerCount();
+        foreach (var player in Runtime.Core.PlayerManager.GetHumansInTeams())
         {
             var localize = Runtime.Core.Localizer;
-            var playerState = player.GetState();
             player.SendChat(localize["match.commands", Rules.GetChatPrefix()]);
             if (needed > 0)
                 player.SendChat(localize["match.commands_needed", needed]);
-            if (playerState?.IsReady != true)
+            if (player.GetState()?.IsReady != true)
                 player.SendChat(localize["match.commands_ready"]);
             player.SendChat(localize["match.commands_gg"]);
         }
     }
 
-    public void SendReadyStatusReminder()
+    public void SendReadyTimeoutReminder()
     {
-        var timeleft = Math.Max(
-            0,
-            ConVars.MatchmakingReadyTimeout.Value - (TimeHelper.NowSeconds() - _warmupStart)
-        );
-        if (timeleft % 30 != 0)
+        var timeLeft = ReadyTimeLeft;
+        if (timeLeft == 0 || timeLeft % 30 != 0)
             return;
-        var formattedTimeleft = TimeHelper.FormatMmSs(timeleft);
-        var unreadyTeams = Rules.GetUnreadyTeams();
-        if (timeleft == 0)
-            Timers.Clear("ReadyStatusReminder");
-        else
-            switch (unreadyTeams.Count())
-            {
-                case 1:
-                    var team = unreadyTeams.First();
-                    Runtime.Core.PlayerManager.SendChat(
-                        Runtime.Core.Localizer[
-                            "match.match_waiting_team",
-                            Rules.GetChatPrefix(stripColors: true),
-                            team.FormattedName,
-                            formattedTimeleft
-                        ]
-                    );
-                    break;
+        var localize = Runtime.Core.Localizer;
+        var prefix = Rules.GetChatPrefix(stripColors: true);
+        var formattedTimeLeft = TimeHelper.FormatMmSs(timeLeft);
+        var unreadyTeams = Rules.Teams.Where(t => !t.IsReady).ToList();
+        Runtime.Core.PlayerManager.SendChat(
+            unreadyTeams.Count == 1
+                ? localize[
+                    "match.match_waiting_team",
+                    prefix,
+                    unreadyTeams[0].DisplayName,
+                    formattedTimeLeft
+                ]
+                : localize["match.match_waiting_players", prefix, formattedTimeLeft]
+        );
+    }
 
-                case 2:
-                    Runtime.Core.PlayerManager.SendChat(
-                        Runtime.Core.Localizer[
-                            "match.match_waiting_players",
-                            Rules.GetChatPrefix(stripColors: true),
-                            formattedTimeleft
-                        ]
-                    );
-                    break;
-            }
+    public void OnReadyTimeout()
+    {
+        var unreadyTeams = Rules.Teams.Where(t => !t.IsReady).ToList();
+        if (unreadyTeams.Count == 1)
+            ForfeitMap(unreadyTeams[0]);
+        else
+            CancelMap();
     }
 
     public HookResult OnPlayerTeam(EventPlayerTeam @event)
     {
-        var player = @event.UserIdPlayer;
-        if (!Rules.IsLoadedFromFile && player != null)
-            player.GetState()?.LeaveTeam();
+        LeaveScrim(@event.UserIdPlayer?.GetState());
         return HookResult.Continue;
+    }
+
+    public HookResult OnPlayerDisconnect(EventPlayerDisconnect @event)
+    {
+        LeaveScrim(@event.UserIdPlayer?.GetState());
+        return HookResult.Continue;
+    }
+
+    private static void LeaveScrim(PlayerState? player)
+    {
+        if (!Rules.IsMatchLoaded)
+            player?.LeaveTeam();
     }
 
     public HookResult OnPlayerSpawn(EventPlayerSpawn @event)
     {
-        var player = @event.UserIdPlayer;
         // This fixes warmup time not matching the actual warmup time when the
         // first player connects.
         if (
-            player != null
-            && !player.IsFakeClient
-            && ConVars.IsMatchmaking.Value
-            && IsBo1
-            && Runtime.Core.PlayerManager.GetActualPlayers().Count() == 1
+            Rules.IsMatchLoaded
+            && @event.UserIdPlayer?.IsFakeClient == false
+            && Runtime.Core.PlayerManager.GetHumans().Count() == 1
         )
-            Runtime.Core.Engine.ExecuteCommand(
-                $"mp_warmuptime {Math.Max(
-                1,
-                ConVars.MatchmakingReadyTimeout.Value - (TimeHelper.NowSeconds() - _warmupStart)
-            )}"
-            );
+            Runtime.Core.Engine.ExecuteCommand($"mp_warmuptime {Math.Max(1, ReadyTimeLeft)}");
         return HookResult.Continue;
     }
 
     public void OnReadyCommand(ICommandContext context)
     {
         var player = context.Sender;
-        if (player != null && !_matchCancelled)
+        if (player == null || !CanStart)
+            return;
+        Runtime.Log($"{player.Controller.PlayerName} sent !ready.");
+        var playerState = player.GetState();
+        if (playerState == null && !Rules.IsMatchLoaded)
         {
-            Runtime.Log($"{player.Controller.PlayerName} sent !ready.");
-            var playerState = player.GetState();
-            if (playerState == null && !Rules.IsLoadedFromFile)
-            {
-                var team = Rules.GetTeam(player.Controller.Team);
-                if (team != null && team.CanAddPlayer())
-                {
-                    playerState = new(player.SteamID, player.Controller.PlayerName, team, player);
-                    team.AddPlayer(playerState);
-                }
-            }
-            if (playerState != null)
-            {
-                playerState.IsReady = true;
-                Rules.SendEvent(OnTeamReadyStatusChangedEvent.Create(team: playerState.Team));
-                TryStartMatch();
-            }
+            var team = Rules.GetTeamByStartingSide(player.Controller.Team);
+            if (team?.CanAddPlayer() == true)
+                playerState = team.AddPlayer(player);
         }
+        if (playerState == null)
+            return;
+        playerState.IsReady = true;
+        Rules.SendEvent(TeamReadyStatusChangedEvent.Create(team: playerState.Team));
+        if (
+            Rules.GetReadyPlayerCount() >= Rules.GetNeededPlayerCount()
+            && Rules.Teams.All(t => t.IsReady)
+        )
+            StartMatch();
     }
 
     public void OnUnreadyCommand(ICommandContext context)
     {
-        var player = context.Sender;
-        Runtime.Log($"{player?.Controller.PlayerName} sent !unready.");
-        var playerState = player?.GetState();
-        if (playerState != null)
-        {
-            playerState.IsReady = false;
-            Rules.SendEvent(OnTeamReadyStatusChangedEvent.Create(team: playerState.Team));
-        }
+        var player = context.Sender?.GetState();
+        if (player == null)
+            return;
+        Runtime.Log($"{player.Name} sent !unready.");
+        player.IsReady = false;
+        Rules.SendEvent(TeamReadyStatusChangedEvent.Create(team: player.Team));
+        LeaveScrim(player);
     }
 
-    public void TryStartMatch()
+    public void OnStartCommand(ICommandContext context)
     {
-        var players = Rules.GetAllPlayers();
-        if (players.Count() == Rules.GetNeededPlayersCount() && Rules.AreAllPlayersReady())
-        {
-            if (!Rules.IsLoadedFromFile)
-                Rules.Setup();
-            Rules.SetState(
-                ConVars.IsKnifeRoundEnabled.Value ? new KnifeRoundState() : new LiveState()
-            );
-        }
+        if (!context.IsSentByAdmin() || !CanStart)
+            return;
+        if (!Rules.IsMatchLoaded)
+            foreach (var player in Runtime.Core.PlayerManager.GetHumansInTeams())
+                if (player.GetState() == null)
+                    Rules.GetTeamByStartingSide(player.Controller.Team)?.AddPlayer(player);
+        foreach (var player in Rules.GetAllPlayers())
+            player.IsReady = true;
+        Runtime.Log(
+            sendToChat: true,
+            message: Runtime.Core.Localizer[
+                "match.admin_start",
+                Rules.GetChatPrefix(true),
+                context.GetSenderName()
+            ]
+        );
+        StartMatch();
     }
 
-    public HookResult OnPlayerDisconnect(EventPlayerDisconnect @event)
+    private static void StartMatch()
     {
-        var player = @event.UserIdPlayer;
-        if (!Rules.IsLoadedFromFile && player != null)
-            player.GetState()?.LeaveTeam();
-        return HookResult.Continue;
+        if (!Rules.IsMatchLoaded)
+            Rules.StartScrim();
+        Rules.SetState(ConVars.IsKnifeRoundEnabled.Value ? new KnifeRoundState() : new LiveState());
     }
 }

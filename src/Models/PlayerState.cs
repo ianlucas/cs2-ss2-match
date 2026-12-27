@@ -33,8 +33,6 @@ public class PlayerState(
 
     public ulong EventSteamID => IsBot ? Rules.GetBotSteamID(Name) : SteamID;
 
-    public KnifeRoundVote KnifeRoundVote = KnifeRoundVote.None;
-
     public PlayerStats Stats = new(isBot ? Rules.GetBotSteamID(name) : steamId);
 
     public void LeaveTeam()

@@ -9,5 +9,4 @@ public class MapEndResult
 {
     public required Map Map { get; set; }
     public required bool IsSeriesOver { get; set; }
-    public PlayerTeam? Winner { get; set; }
 }

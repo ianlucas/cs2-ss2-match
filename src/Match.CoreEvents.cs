@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-using Match.Get5.Events;
+using Match.Events;
 using SwiftlyS2.Shared.Events;
 using SwiftlyS2.Shared.ProtobufDefinitions;
 
@@ -16,74 +16,87 @@ public partial class Match
         switch (@event.ConVarName)
         {
             case "match_bots":
-                HandleBotsChanged();
+                OnBotsChanged();
                 return;
-            case "match_matchmaking":
-                HandleIsMatchmakingChanged();
+            case "match_mode":
+                OnModeChanged();
+                return;
+            case "match_reserved_kick_idle":
+                OnReservedKickIdleChanged();
                 return;
         }
+    }
+
+    private void OnBotsChanged()
+    {
+        if (ConVars.IsBots.Value)
+            _didKickBots = false;
+    }
+
+    private void OnModeChanged()
+    {
+        if (!Rules.IsReserved && ConVars.Mode.Value != "scrim")
+            Runtime.Log(
+                $"Unknown match_mode \"{ConVars.Mode.Value}\", using \"scrim\".",
+                force: true
+            );
+        // A match that is being played isn't interrupted, the next one uses the new mode.
+        if (!_isMapStarting && !Rules.IsSeriesStarted)
+            Rules.WaitForNextMatch();
+    }
+
+    private void OnReservedKickIdleChanged()
+    {
+        if (Rules.State is IdleState && Rules.IsClosed)
+            Core.PlayerManager.KickAllHumans(Rules.ClosedKickReason);
     }
 
     public void OnMapLoad(IOnMapLoadEvent @event)
     {
-        PendingInternalPush = true;
+        _isMapStarting = true;
     }
 
     public void OnTick()
     {
-        if (PendingInternalPush)
+        if (_isMapStarting)
         {
-            PendingInternalPush = false;
-            OnConfigsExecuted();
+            _isMapStarting = false;
+            OnMapStarted();
         }
     }
 
-    public void OnConfigsExecuted()
+    private void OnMapStarted()
     {
-        HandleBotsChanged();
-        HandleIsMatchmakingChanged();
-        // A level change after the intermission skips the round prestart that ends the map, so a
-        // pending map end is finished on the next map.
-        if (Rules.MapEndResult != null && Rules.State is ActiveMatchState state)
-            state.OnMapEnd();
-        else if (Rules.State is SeriesEndedState)
-            Rules.State.Load();
+        OnBotsChanged();
+        // A level change after the intermission skips the round prestart that finishes the map, so
+        // it's finished here.
+        if (Rules.MapEndResult != null)
+            Rules.FinishMap();
         else
-            Rules.SetState(Rules.IsSeriesStarted ? new ReadyupWarmupState() : new NoneState());
+            Rules.ResumeSeries();
     }
 
     public void OnClientSteamAuthorize(IOnClientSteamAuthorizeEvent @event)
     {
         var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
-        if (player != null && !player.IsFakeClient)
+        if (player == null || player.IsFakeClient)
+            return;
+        if (Rules.IsClosed)
         {
-            if (Rules.State is SeriesEndedState)
-            {
-                player.Kick(
-                    Rules.SeriesEndedKickReason,
-                    ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
-                );
-                return;
-            }
-            var playerState = player.GetState();
-            if (playerState != null)
-            {
-                if (playerState.Name == "")
-                    playerState.Name = player.Controller.PlayerName;
-                playerState.Handle = player;
-            }
-            else if (
-                !player.IsFakeClient
-                && ConVars.IsMatchmaking.Value
-                && ConVars.IsMatchmakingKick.Value
-                && !Core.Permission.PlayerHasPermissions(player.SteamID, ["@css/root"])
-            )
-                player.Kick(
-                    "Match is reserved for a lobby.",
-                    ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
-                );
-            Rules.SendEvent(OnPlayerConnectedEvent.Create(player));
+            player.Kick(
+                Rules.ClosedKickReason,
+                ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
+            );
+            return;
         }
+        var playerState = player.GetState();
+        if (playerState != null)
+        {
+            if (playerState.Name == "")
+                playerState.Name = player.Controller.PlayerName;
+            playerState.Handle = player;
+        }
+        Rules.SendEvent(PlayerConnectedEvent.Create(player));
     }
 
     public void OnClientDisconnected(IOnClientDisconnectedEvent @event)

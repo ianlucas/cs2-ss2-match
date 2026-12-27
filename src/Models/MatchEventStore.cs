@@ -5,7 +5,7 @@
 
 using System.Text.Json;
 using System.Threading.Channels;
-using Match.Get5.Events;
+using Match.Events;
 
 namespace Match;
 
@@ -43,7 +43,7 @@ public class MatchEventStore
         }
     }
 
-    public void Enqueue(Get5Event data) =>
+    public void Enqueue(MatchEvent data) =>
         _channel.Writer.TryWrite(JsonSerializer.SerializeToElement(data, data.GetType()));
 
     public void Complete()

@@ -10,6 +10,18 @@ namespace Match;
 
 public static class ConVars
 {
+    public static readonly IConVar<string> Mode = Runtime.Core.ConVar.CreateOrFind(
+        "match_mode",
+        "How matches start: \"scrim\" when players ready up, \"reserved\" only through match_load.",
+        "scrim"
+    );
+
+    public static readonly IConVar<bool> IsReservedKickIdle = Runtime.Core.ConVar.CreateOrFind(
+        "match_reserved_kick_idle",
+        "Keep players out of a reserved server while no match is loaded.",
+        true
+    );
+
     public static readonly IConVar<string> ChatPrefix = Runtime.Core.ConVar.CreateOrFind(
         "match_chat_prefix",
         "Prefix displayed before chat messages.",
@@ -29,7 +41,7 @@ public static class ConVars
     );
 
     public static readonly IConVar<string> ServerId = Runtime.Core.ConVar.CreateOrFind(
-        "get5_server_id",
+        "match_server_id",
         "Unique identifier for this server.",
         ""
     );
@@ -88,21 +100,9 @@ public static class ConVars
         false
     );
 
-    public static readonly IConVar<bool> IsMatchmaking = Runtime.Core.ConVar.CreateOrFind(
-        "match_matchmaking",
-        "Enable matchmaking mode.",
-        false
-    );
-
-    public static readonly IConVar<bool> IsMatchmakingKick = Runtime.Core.ConVar.CreateOrFind(
-        "match_matchmaking_kick",
-        "Kick players who are not part of the current match.",
-        true
-    );
-
-    public static readonly IConVar<int> MatchmakingReadyTimeout = Runtime.Core.ConVar.CreateOrFind(
-        "match_matchmaking_ready_timeout",
-        "Time in seconds for players to ready up.",
+    public static readonly IConVar<int> ReadyTimeout = Runtime.Core.ConVar.CreateOrFind(
+        "match_ready_timeout",
+        "Time in seconds for the players of a loaded match to ready up.",
         300
     );
 
@@ -155,19 +155,19 @@ public static class ConVars
     );
 
     public static readonly IConVar<string> RemoteLogUrl = Runtime.Core.ConVar.CreateOrFind(
-        "get5_remote_log_url",
+        "match_remote_log_url",
         "URL endpoint for sending match events.",
         ""
     );
 
     public static readonly IConVar<string> RemoteLogHeaderKey = Runtime.Core.ConVar.CreateOrFind(
-        "get5_remote_log_header_key",
+        "match_remote_log_header_key",
         "Header key name for remote logging requests.",
         ""
     );
 
     public static readonly IConVar<string> RemoteLogHeaderValue = Runtime.Core.ConVar.CreateOrFind(
-        "get5_remote_log_header_value",
+        "match_remote_log_header_value",
         "Header value for remote logging requests.",
         ""
     );

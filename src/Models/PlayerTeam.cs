@@ -8,17 +8,19 @@ using SwiftlyS2.Shared.SchemaDefinitions;
 
 namespace Match;
 
-public class PlayerTeam(Team startingTeam)
+public class PlayerTeam(Team initialTeam)
 {
+    private readonly Team _initialTeam = initialTeam;
+
     private PlayerTeam? _opposition;
 
     public readonly List<PlayerState> Players = [];
 
     public readonly List<ulong> SurrenderVotes = [];
 
-    public readonly int Index = (byte)startingTeam - 2;
+    public readonly int Index = (byte)initialTeam - 2;
 
-    public Team StartingTeam = startingTeam;
+    public Team StartingTeam = initialTeam;
 
     public PlayerState? InGameLeader = null;
 
@@ -26,13 +28,28 @@ public class PlayerTeam(Team startingTeam)
 
     public string Id = "";
 
-    public bool IsUnpauseMatch = false;
+    public bool HasRequestedUnpause = false;
 
-    public bool IsSurrended = false;
+    public bool IsSurrendered = false;
+
+    // When the team loses for being abandoned, in seconds. Null if someone is playing for it.
+    public long? ForfeitsAt = null;
 
     public int SeriesScore = 0;
 
     public TeamStats Stats = new();
+
+    public bool IsReady => Players.All(p => p.IsReady);
+
+    // Whether the team had people playing for it, and all of them left.
+    public bool IsAbandoned
+    {
+        get
+        {
+            var humans = Players.Where(p => !p.IsBot).ToList();
+            return humans.Count > 0 && humans.All(p => p.Handle == null);
+        }
+    }
 
     public PlayerTeam Opposition
     {
@@ -60,7 +77,7 @@ public class PlayerTeam(Team startingTeam)
                 : "\"\""
             : Name;
 
-    public string FormattedName =>
+    public string DisplayName =>
         Name == ""
             ? InGameLeader != null
                 ? $"team_{InGameLeader.Name}"
@@ -82,18 +99,48 @@ public class PlayerTeam(Team startingTeam)
     {
         Players.Clear();
         SurrenderVotes.Clear();
+        StartingTeam = _initialTeam;
         InGameLeader = null;
+        Id = "";
         Name = "";
-        IsUnpauseMatch = false;
-        IsSurrended = false;
+        HasRequestedUnpause = false;
+        IsSurrendered = false;
+        ForfeitsAt = null;
         SeriesScore = 0;
         Stats = new();
+    }
+
+    public void LoadConfig(MatchConfigTeam config)
+    {
+        Id = config.Id ?? "";
+        Name = config.Name ?? "";
+        SeriesScore = config.SeriesScore ?? 0;
+        foreach (var (steamId, name) in config.Players ?? [])
+        {
+            var handle = Runtime.Core.PlayerManager.GetPlayerFromSteamID(steamId);
+            var player = new PlayerState(
+                steamId,
+                name == "" ? handle?.Controller.PlayerName ?? "" : name,
+                this,
+                handle
+            );
+            AddPlayer(player);
+            if (steamId.ToString() == config.LeaderId)
+                InGameLeader = player;
+        }
     }
 
     public void AddPlayer(PlayerState player)
     {
         Players.Add(player);
         InGameLeader ??= player;
+    }
+
+    public PlayerState AddPlayer(IPlayer handle)
+    {
+        var player = new PlayerState(handle.SteamID, handle.Controller.PlayerName, this, handle);
+        AddPlayer(player);
+        return player;
     }
 
     public bool CanAddPlayer()

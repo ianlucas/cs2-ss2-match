@@ -18,9 +18,9 @@ namespace Match;
 )]
 public partial class Match(ISwiftlyCore core) : BasePlugin(core)
 {
-    public bool PendingInternalPush = true;
-    public bool DidKickBots = false;
-    public static readonly List<string> LoadMatchCmds = ["match_load", "get5_loadmatch"];
+    // Set until the first tick of a map, when its configs were already executed.
+    private bool _isMapStarting = true;
+    private bool _didKickBots = false;
 
     public override void Load(bool hotReload)
     {
@@ -36,23 +36,11 @@ public partial class Match(ISwiftlyCore core) : BasePlugin(core)
         Core.GameEvent.HookPost<EventPlayerChat>(OnPlayerChat);
         Natives.CCSPlayerController_ChangeTeam.AddHook(OnChangeTeam);
         Natives.CCSBotManager_MaintainBotQuota.AddHook(OnMaintainBotQuota);
-        Core.Command.Register(LoadMatchCmds, OnMatchLoadCommand);
+        Core.Command.Register(["match_load"], OnMatchLoadCommand);
         Core.Command.Register(["match_status"], OnMatchStatusCommand);
-        Core.Command.Register(["sw_start"], OnStartCommand);
         Core.Command.Register(["sw_restart"], OnRestartCommand);
         Core.Command.Register(["sw_map"], OnMapCommand);
         Directory.CreateDirectory(Core.GetConfigPath());
-    }
-
-    public void HandleBotsChanged()
-    {
-        if (ConVars.IsBots.Value)
-            DidKickBots = false;
-    }
-
-    public void HandleIsMatchmakingChanged()
-    {
-        Rules.EnforceMatchmakingRestrictions();
     }
 
     public override void Unload()
