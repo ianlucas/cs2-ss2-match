@@ -34,6 +34,11 @@ public static class IPlayerManagerServiceExtensions
             return self.GetAllValidPlayers().Where(p => !p.IsFakeClient);
         }
 
+        public int GetOccupiedSlots()
+        {
+            return self.GetAllPlayers().Count(p => p.Slot < self.MaxPlayers);
+        }
+
         public void KickAllBots(string reason)
         {
             foreach (var player in self.GetAllValidPlayers())

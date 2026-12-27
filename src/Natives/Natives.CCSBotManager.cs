@@ -13,4 +13,16 @@ public static partial class Natives
 
     public static readonly IUnmanagedFunction<CCSBotManager_MaintainBotQuotaDelegate> CCSBotManager_MaintainBotQuota =
         ResolveFunction<CCSBotManager_MaintainBotQuotaDelegate>("CCSBotManager::MaintainBotQuota");
+
+    public delegate byte CCSBotManager_BotAddCommandDelegate(
+        nint thisPtr,
+        int team,
+        int isAutomatic,
+        nint profileName,
+        int weaponType,
+        int difficulty
+    );
+
+    public static readonly IUnmanagedFunction<CCSBotManager_BotAddCommandDelegate> CCSBotManager_BotAddCommand =
+        ResolveFunction<CCSBotManager_BotAddCommandDelegate>("CCSBotManager::BotAddCommand");
 }
