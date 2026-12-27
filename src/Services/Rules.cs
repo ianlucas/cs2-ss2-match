@@ -15,6 +15,7 @@ public static class Rules
 {
     private const ulong BotSteamIDBase = 1_000_000_000_000_000;
     private const ulong BotSteamIDMask = 0x000F_FFFF_FFFF_FFFF;
+    public const string SeriesEndedKickReason = "The match has ended.";
     public static readonly List<PlayerTeam> Teams = [];
     public static readonly List<Map> Maps = [];
     public static readonly PlayerTeam Team1;

@@ -46,6 +46,8 @@ public partial class Match
         // pending map end is finished on the next map.
         if (Rules.MapEndResult != null && Rules.State is ActiveMatchState state)
             state.OnMapEnd();
+        else if (Rules.State is SeriesEndedState)
+            Rules.State.Load();
         else
             Rules.SetState(Rules.IsSeriesStarted ? new ReadyupWarmupState() : new NoneState());
     }
@@ -55,6 +57,14 @@ public partial class Match
         var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
         if (player != null && !player.IsFakeClient)
         {
+            if (Rules.State is SeriesEndedState)
+            {
+                player.Kick(
+                    Rules.SeriesEndedKickReason,
+                    ENetworkDisconnectionReason.NETWORK_DISCONNECT_REJECT_RESERVED_FOR_LOBBY
+                );
+                return;
+            }
             var playerState = player.GetState();
             if (playerState != null)
             {

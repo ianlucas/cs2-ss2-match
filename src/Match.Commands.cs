@@ -160,7 +160,7 @@ public partial class Match
             && !Core.Permission.PlayerHasPermissions(caller.SteamID, ["@css/config"])
         )
             return;
-        if (Rules.State is not ReadyupWarmupState)
+        if (Rules.State is not (ReadyupWarmupState or SeriesEndedState))
             return;
         if (context.Args.Length != 1)
             return;
