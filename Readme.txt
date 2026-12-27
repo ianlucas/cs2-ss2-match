@@ -98,8 +98,8 @@ match_remote_log_header_value ""
     Header value for remote logging requests.
 
 match_load <filename>
-    Load a match from a JSON file (see "Match file" below). Only available in
-    reserved mode, while no match is being played.
+    Load a match from a JSON file. Only available in reserved mode, while no
+    match is being played.
     Requires @css/config permission.
 
 match_status
@@ -155,31 +155,3 @@ sw_despausar
 sw_gg
 sw_desistir
     Vote to surrender the match.
-
-Match file
-    Looked up in addons/swiftlys2/configs/Match, and then in game/csgo. Only
-    maplist and team1 are required.
-
-    {
-      "matchid": "1234",
-      "clinch_series": true,
-      "maplist": ["de_mirage", "de_nuke", "de_inferno"],
-      "team1": {
-        "id": "1",
-        "name": "Team A",
-        "series_score": 0,
-        "leaderid": "76561198000000001",
-        "players": { "76561198000000001": "Player 1" }
-      },
-      "team2": {
-        "name": "Team B",
-        "players": ["76561198000000002"]
-      },
-      "cvars": { "match_max_rounds": 24 }
-    }
-
-    cvars are set before the match is loaded, and keep their values after it.
-
-    players is either an object of SteamIDs and names, or a list of SteamIDs.
-    maplist and teams can also be read from another file, with
-    { "fromfile": "<filename>" }.
