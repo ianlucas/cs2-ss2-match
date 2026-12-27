@@ -118,7 +118,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnGrenadeThrown(EventGrenadeThrown @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
             Rules.SendEvent(GrenadeThrownEvent.Create(playerState, weapon: @event.Weapon));
         return HookResult.Continue;
@@ -126,7 +126,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnDecoyStarted(EventDecoyStarted @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
             Rules.SendEvent(DecoyStartedEvent.Create(playerState, weapon: "weapon_decoy"));
         return HookResult.Continue;
@@ -134,7 +134,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnHegrenadeDetonate(EventHegrenadeDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
@@ -153,7 +153,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnSmokegrenadeDetonate(EventSmokegrenadeDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
@@ -204,7 +204,7 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnFlashbangDetonate(EventFlashbangDetonate @event)
     {
-        var playerState = GetCreditedState(@event.UserIdPawn, @event.UserIdPlayer);
+        var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
             var entityId = (uint)@event.EntityID;
