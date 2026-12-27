@@ -209,6 +209,9 @@ public static partial class Rules
 
     public static int GetCurrentMapIndex()
     {
+        // The map that just ended has a result already, but it's the current one until the next starts.
+        if (MapEndResult != null)
+            return MapEndResult.MapResultEvent.MapNumber;
         var map = GetCurrentMap();
         if (map == null)
             return 0;
@@ -276,6 +279,7 @@ public static partial class Rules
 
     public static void ResetTeamsForMap()
     {
+        KnifeRoundWinner = null;
         foreach (var team in Teams)
         {
             team.Stats = new();

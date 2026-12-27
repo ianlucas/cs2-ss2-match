@@ -19,5 +19,10 @@ public sealed class GameStateChangedEvent : MatchEvent
     public string OldState { get; init; } = string.Empty;
 
     public static GameStateChangedEvent Create(BaseState oldState, BaseState newState) =>
-        new() { NewState = newState.Name, OldState = oldState.Name };
+        new()
+        {
+            MatchId = Rules.Id,
+            NewState = newState.Name,
+            OldState = oldState.Name,
+        };
 }

@@ -104,7 +104,11 @@ public static partial class Rules
         // restart's round prestart, or when the next map loads.
         if (isSeriesOver && IsMatchLoaded)
             SetNextLevel(null);
-        MapEndResult = new MapEndResult { Map = map, IsSeriesOver = isSeriesOver };
+        MapEndResult = new MapEndResult
+        {
+            MapResultEvent = MapResultEvent.Create(map),
+            SeriesEndEvent = isSeriesOver ? SeriesEndEvent.Create(GetSeriesLeader(), map) : null,
+        };
         if (Cstv.IsRecording() && GetDemoFilename() is string filename)
             SendEvent(DemoFinishedEvent.Create(filename));
         Cstv.Stop();
@@ -118,21 +122,21 @@ public static partial class Rules
             ResumeSeries();
             return;
         }
-        var map = MapEndResult.Map;
-        var isSeriesOver = MapEndResult.IsSeriesOver;
+        var mapResultEvent = MapEndResult.MapResultEvent;
+        var seriesEndEvent = MapEndResult.SeriesEndEvent;
         MapEndResult = null;
         if (ConVars.IsResultStore.Value)
             IoHelper.WriteJson(
                 GetMatchPath("results.json"),
                 Maps.Where(m => m.Result != MapResult.None)
             );
-        SendEvent(MapResultEvent.Create(map));
-        if (!isSeriesOver)
+        SendEvent(mapResultEvent);
+        if (seriesEndEvent == null)
         {
             ResumeSeries();
             return;
         }
-        SendEvent(SeriesEndEvent.Create(GetSeriesLeader(), map));
+        SendEvent(seriesEndEvent);
         EventStore?.Complete();
         EventStore = null;
         WaitForNextMatch();

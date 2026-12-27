@@ -34,16 +34,15 @@ public static class ItemHelper
             && slot <= loadout_slot_t.LOADOUT_SLOT_GRENADE5;
     }
 
-    public static string NormalizeDesignerName(
-        string designerName,
-        CCSPlayerController? owner = null
-    )
+    public static string NormalizeDesignerName(string designerName, CCSPlayerPawn? owner = null)
     {
         if (IsMeleeDesignerName(designerName))
             return "knife";
         if (designerName == "planted_c4")
             return "c4";
-        var activeWeapon = owner?.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value;
+        var activeWeapon = owner is { IsValid: true }
+            ? owner.WeaponServices?.ActiveWeapon.Value
+            : null;
         if (activeWeapon != null)
             designerName = GetItemDesignerName(
                 activeWeapon.AttributeManager.Item.ItemDefinitionIndex
