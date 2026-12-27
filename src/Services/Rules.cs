@@ -108,8 +108,13 @@ public static partial class Rules
             : null;
     }
 
+    // SwiftlyS2 throws when the handle of someone who left is used. Not found by SteamID, as they may
+    // have reconnected already, and their new handle has to stay.
+    public static void ReleaseHandle(IPlayer player) =>
+        GetAllPlayers().FirstOrDefault(p => p.Handle?.SessionId == player.SessionId)?.Handle = null;
+
     public static ulong GetEventSteamID(IPlayer player) =>
-        player.IsFakeClient ? GetBotSteamID(player.Controller.PlayerName)
+        player.IsFakeClient ? GetBotSteamID(player.GetName())
         : player.SteamID != 0 ? player.SteamID
         : player.GetState()?.SteamID ?? 0;
 

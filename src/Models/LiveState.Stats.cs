@@ -456,8 +456,8 @@ public partial class LiveState
             _teamStatsBackup[completedRounds].Add((team, team.Stats.Clone()));
             foreach (var player in team.Players)
             {
-                if (player.Handle != null)
-                    player.Stats.Score = player.Handle.Controller.Score;
+                if (player.Handle?.GetController() is CCSPlayerController controller)
+                    player.Stats.Score = controller.Score;
                 if (_roundKills.TryGetValue(player.Key, out var kills))
                     switch (kills)
                     {

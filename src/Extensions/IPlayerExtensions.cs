@@ -23,6 +23,17 @@ public static class IPlayerExtensions
             return false;
         }
 
+        // Players who are still connecting may not have one yet.
+        public CCSPlayerController? GetController()
+        {
+            return self.Controller is { IsValid: true } controller ? controller : null;
+        }
+
+        public string GetName()
+        {
+            return self.GetController()?.PlayerName ?? self.Name;
+        }
+
         // Of their own pawn, even while someone else controls it.
         public int GetHealth()
         {

@@ -93,7 +93,7 @@ public partial class Match
         if (playerState != null)
         {
             if (playerState.Name == "")
-                playerState.Name = player.Controller.PlayerName;
+                playerState.Name = player.GetName();
             playerState.Handle = player;
         }
         Rules.SendEvent(PlayerConnectedEvent.Create(player));
@@ -102,7 +102,7 @@ public partial class Match
     public void OnClientDisconnected(IOnClientDisconnectedEvent @event)
     {
         var player = Core.PlayerManager.GetPlayer(@event.PlayerId);
-        if (player != null && !player.IsFakeClient)
-            player.GetState()?.Handle = null;
+        if (player != null)
+            Rules.ReleaseHandle(player);
     }
 }
