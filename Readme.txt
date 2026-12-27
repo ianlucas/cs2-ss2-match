@@ -38,8 +38,8 @@ match_bots false
     Allow bots to join and fill empty player slots.
 
 match_matchmaking false
-    Enable matchmaking mode. Once a loaded series ends, everyone is kicked and
-    nobody can join until another match is loaded.
+    Enable matchmaking mode. Once a loaded series ends, players are kicked and
+    cannot join until another match is loaded. Admins can only spectate.
 
 match_matchmaking_kick true
     Kick players who are not part of the current match.

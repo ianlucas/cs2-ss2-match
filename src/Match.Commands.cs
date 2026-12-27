@@ -140,6 +140,9 @@ public partial class Match
             && !Core.Permission.PlayerHasPermissions(caller.SteamID, ["@css/config"])
         )
             return;
+        // It would unlock the teams, so only the console can do it.
+        if (caller != null && Rules.State is SeriesEndedState)
+            return;
         Runtime.Log(
             sendToChat: true,
             message: Core.Localizer[

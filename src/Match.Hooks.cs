@@ -50,7 +50,10 @@ public partial class Match
                 return;
             }
             var connectedHumans = Core.PlayerManager.GetActualPlayers();
-            if (!connectedHumans.Any() && Rules.State is ReadyupWarmupState or SeriesEndedState)
+            if (
+                Rules.State is SeriesEndedState
+                || (!connectedHumans.Any() && Rules.State is ReadyupWarmupState)
+            )
             {
                 Core.PlayerManager.KickAllBots("Kicked by match_bots' ConVar.");
                 return;

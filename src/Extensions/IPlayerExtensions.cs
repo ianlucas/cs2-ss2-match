@@ -32,6 +32,11 @@ public static class IPlayerExtensions
             return Rules.GetPlayerState(self);
         }
 
+        public bool IsRootAdmin()
+        {
+            return Runtime.Core.Permission.PlayerHasPermission(self.SteamID, "@css/root");
+        }
+
         public bool IsBot()
         {
             return self.IsFakeClient && !self.ServerSideClient.IsHLTV;
