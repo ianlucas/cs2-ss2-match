@@ -27,6 +27,9 @@ public partial class LiveState : StartedMatchState
     private readonly Dictionary<uint, ThrownUtility> _thrownUtilities = [];
     private readonly List<CancellationTokenSource> _utilityDetonateTimers = [];
 
+    // When players died while controlling a bot, which their `PlayerPawn` doesn't tell.
+    private readonly Dictionary<string, long> _diedWithBotAt = [];
+
     // smokegrenade_detonate -> inferno_extinguish -> inferno_expire (always called)
     private readonly Dictionary<uint, bool> _didSmokeExtinguishMolotov = [];
 
@@ -53,6 +56,7 @@ public partial class LiveState : StartedMatchState
         HookGameEvent<EventFlashbangDetonate>(OnFlashbangDetonate);
         HookGameEvent<EventPlayerBlind>(Stats_OnPlayerBlind);
         AddHook(Natives.CCSPlayerPawn_OnTakeDamage_Alive, OnTakeDamage_Alive);
+        HookGameEvent<EventPlayerDeath>(OnPlayerDeath);
         HookGameEvent<EventPlayerDeath>(Stats_OnPlayerDeath);
         HookGameEvent<EventBombPlanted>(Stats_OnBombPlanted);
         HookGameEvent<EventBombDefused>(Stats_OnBombDefused);
@@ -91,10 +95,24 @@ public partial class LiveState : StartedMatchState
                 var deathTime = player.Handle?.PlayerPawn?.DeathTime?.Value;
                 if (
                     Runtime.Core.Engine.GlobalVars.CurrentTime - deathTime
-                    < ConVars.ServerGraphicDuration.Value
+                        < ConVars.ServerGraphicDuration.Value
+                    || TimeHelper.Now() - _diedWithBotAt.GetValueOrDefault(player.Key)
+                        < ConVars.ServerGraphicDuration.Value * 1000L
                 )
                     player.Handle?.SendCenterHTML($"<img src='{ConVars.ServerGraphicUrl.Value}'>");
             }
+    }
+
+    public HookResult OnPlayerDeath(EventPlayerDeath @event)
+    {
+        var player = @event.UserIdPlayer;
+        if (
+            player?.GetControlledPawn() is CCSPlayerPawn pawn
+            && pawn.Index != player.PlayerPawn?.Index
+            && player.GetState() is PlayerState playerState
+        )
+            _diedWithBotAt[playerState.Key] = TimeHelper.Now();
+        return HookResult.Continue;
     }
 
     public HookResult OnRoundStart(EventRoundStart @event)
