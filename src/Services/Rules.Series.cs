@@ -106,9 +106,7 @@ public static partial class Rules
         if (isSeriesOver && IsMatchLoaded)
         {
             SetNextLevel(null);
-            Runtime
-                .Core.ConVar.Find<int>("mp_match_restart_delay")
-                ?.Value = Config.MatchRestartDelay;
+            SetMatchRestartDelay(Config.MatchRestartDelay);
         }
         MapEndResult = new MapEndResult
         {
@@ -173,6 +171,9 @@ public static partial class Rules
 
     public static void SetNextLevel(Map? map) =>
         Runtime.Core.ConVar.Find<string>("nextlevel")?.Value = map?.MapName ?? "";
+
+    private static void SetMatchRestartDelay(int seconds) =>
+        Runtime.Core.ConVar.Find<int>("mp_match_restart_delay")?.Value = seconds;
 
     // Returns whether the map is about to change, in which case there's nothing to set up on this one.
     public static bool ChangeMapIfNeeded()
