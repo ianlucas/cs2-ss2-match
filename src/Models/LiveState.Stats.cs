@@ -38,11 +38,35 @@ public partial class LiveState
     private readonly Dictionary<string, bool> _playerKilledOrAssistedOrTradedKill = [];
     private readonly Dictionary<string, bool> _playerPlayedRound = [];
 
+    // Who last damaged each victim, and when. `player_death` only tells the player, who may have
+    // taken over a bot, or died with it, after throwing the grenade that killed.
+    private readonly Dictionary<string, (PlayerState Attacker, int Tick)> _lastDamage = [];
+
+    // Who gets the assist, by the victim, the slot of the player who damaged or flashed them, and
+    // whether it was a flash. They may have taken over a bot, or died with it, since then.
+    private readonly Dictionary<(string, int, bool), PlayerState> _assistCredits = [];
+
     // When a player takes over a bot, what they do counts for the bot, whose pawn they are using.
+    // Bots always count for themselves, as a bot that was taken over has the pawn of the player.
     // The pawn isn't read from the event, as SwiftlyS2 crashes if the event's player doesn't exist.
     private static PlayerState? GetCreditedState(IPlayer? player) =>
-        player?.GetControlledPawn()?.OriginalController.Value?.As<CCSPlayerController>().GetState()
-        ?? player?.GetState();
+        (
+            player?.IsFakeClient == false
+                ? player.GetControlledPawn()?.OriginalController.Value?.GetState()
+                : null
+        ) ?? player?.GetState();
+
+    // Grenades and fires count for the pawn that threw them, no matter who its player controls now.
+    private static PlayerState? GetThrowerState(int entityId, IPlayer? player = null)
+    {
+        var owner = Runtime
+            .Core.EntitySystem.GetEntityByIndex((uint)entityId)
+            ?.As<CBaseEntity>()
+            .OwnerEntity.Value;
+        var pawn = owner is { DesignerName: "player" } ? owner.As<CCSPlayerPawn>() : null;
+        return pawn?.OriginalController.Value?.GetState()
+            ?? GetCreditedState(player ?? pawn?.Controller.Value?.ToPlayer());
+    }
 
     public HookResult Stats_OnRoundStart(EventRoundStart @event)
     {
@@ -59,6 +83,8 @@ public partial class LiveState
         _playerKilledBy.Clear();
         _lastDamageWeapon.Clear();
         _lastHitToken.Clear();
+        _lastDamage.Clear();
+        _assistCredits.Clear();
         _hadOpeningDuel = false;
         _playerDied.Clear();
         _playerKilledOrAssistedOrTradedKill.Clear();
@@ -96,10 +122,14 @@ public partial class LiveState
 
     public HookResult Stats_OnPlayerBlind(EventPlayerBlind @event)
     {
-        var attackerState = GetCreditedState(Runtime.Core.PlayerManager.GetPlayer(@event.Attacker));
+        var attackerState = GetThrowerState(
+            @event.EntityID,
+            Runtime.Core.PlayerManager.GetPlayer(@event.Attacker)
+        );
         var victimState = GetCreditedState(@event.UserIdPlayer);
         if (attackerState != null && victimState != null)
         {
+            _assistCredits[(victimState.Key, @event.Attacker, true)] = attackerState;
             var friendlyFire = attackerState.Team == victimState.Team;
             if (@event.BlindDuration > 2.5f && attackerState != victimState)
                 if (friendlyFire)
@@ -137,6 +167,12 @@ public partial class LiveState
         var victimState = GetCreditedState(@event.UserIdPlayer);
         if (victimState == null)
             return HookResult.Continue;
+        if (
+            attacker != null
+            && _lastDamage.TryGetValue(victimState.Key, out var lastDamage)
+            && lastDamage.Tick == Runtime.Core.Engine.GlobalVars.TickCount
+        )
+            attackerState = lastDamage.Attacker;
         var victimTeam = victimState.Team.CurrentTeam;
         if (!_isTeamClutching.ContainsKey(victimTeam))
         {
@@ -165,7 +201,12 @@ public partial class LiveState
         )
             eventWeapon = lastDamageWeapon;
         var normalizedWeapon = ItemHelper.NormalizeDesignerName(eventWeapon);
-        var assisterState = GetCreditedState(Runtime.Core.PlayerManager.GetPlayer(@event.Assister));
+        var assisterState = _assistCredits.TryGetValue(
+            (victimState.Key, @event.Assister, @event.AssistedFlash),
+            out var assistCredit
+        )
+            ? assistCredit
+            : GetCreditedState(Runtime.Core.PlayerManager.GetPlayer(@event.Assister));
         if (assisterState != null && assisterState.Team != victimState.Team)
             if (@event.AssistedFlash)
                 assisterState.Stats.FlashbangAssists += 1;
@@ -314,6 +355,23 @@ public partial class LiveState
         return HookResult.Continue;
     }
 
+    private void Stats_TrackAttacker(CCSPlayerPawn victimPawn, CEntityInstance? attacker)
+    {
+        var victimState = victimPawn.OriginalController.Value?.GetState();
+        if (victimState == null)
+            return;
+        _lastDamage.Remove(victimState.Key);
+        var attackerPawn = attacker is { DesignerName: "player" }
+            ? attacker.As<CCSPlayerPawn>()
+            : null;
+        var attackerState = attackerPawn?.OriginalController.Value?.GetState();
+        if (attackerState == null)
+            return;
+        _lastDamage[victimState.Key] = (attackerState, Runtime.Core.Engine.GlobalVars.TickCount);
+        if (attackerPawn?.Controller.Value?.ToPlayer() is IPlayer player)
+            _assistCredits[(victimState.Key, player.Slot, false)] = attackerState;
+    }
+
     public void Stats_OnTakeDamage_Alive(
         PlayerState attackerState,
         string weaponDesignerName,
@@ -398,8 +456,8 @@ public partial class LiveState
             _teamStatsBackup[completedRounds].Add((team, team.Stats.Clone()));
             foreach (var player in team.Players)
             {
-                if (player.Handle != null)
-                    player.Stats.Score = player.Handle.Controller.Score;
+                if (player.Handle?.GetController() is CCSPlayerController controller)
+                    player.Stats.Score = controller.Score;
                 if (_roundKills.TryGetValue(player.Key, out var kills))
                     switch (kills)
                     {

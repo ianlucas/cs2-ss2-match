@@ -17,7 +17,18 @@ public class PlayerState(
 {
     public bool IsReady = false;
 
-    public IPlayer? Handle = handle;
+    public IPlayer? Handle
+    {
+        get;
+        set
+        {
+            field = value;
+            SessionId = value?.SessionId ?? SessionId;
+        }
+    } = handle;
+
+    // The last session they played in, kept after they leave.
+    public ulong? SessionId { get; private set; } = handle?.SessionId;
 
     public Dictionary<string, DamageReport> DamageReport = [];
 

@@ -38,7 +38,7 @@ public static class MatchEventHelpers
                     name = player.Name,
                     stats = player.Stats.Clone(),
                     is_bot = player.IsBot,
-                    ping = player.Handle?.Controller.Ping,
+                    ping = player.Handle?.GetController()?.Ping,
                 })
                 .ToList(),
         };
@@ -56,19 +56,21 @@ public static class MatchEventHelpers
             user_id = player.Handle?.UserID,
             side = ToSideString(player.Team.CurrentTeam),
             is_bot = player.IsBot,
-            ping = player.Handle?.Controller.Ping,
+            ping = player.Handle?.GetController()?.Ping,
         };
 
     public static object ToPlayer(IPlayer player) =>
         new
         {
             steamid = Rules.GetEventSteamID(player).ToString(),
-            name = player.Controller.PlayerName,
+            name = player.GetName(),
             user_id = player.UserID,
             // Players who are connecting aren't in a team yet, even if the match has one for them.
-            side = ToSideString(player.GetState()?.Team.CurrentTeam ?? player.Controller.Team),
+            side = ToSideString(
+                player.GetState()?.Team.CurrentTeam ?? player.GetController()?.Team ?? Team.None
+            ),
             is_bot = player.IsFakeClient,
-            ping = player.Controller.Ping,
+            ping = player.GetController()?.Ping ?? 0,
         };
 
     public static object ToWeapon(string weapon)

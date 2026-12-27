@@ -23,9 +23,21 @@ public static class IPlayerExtensions
             return false;
         }
 
+        // Players who are still connecting may not have one yet.
+        public CCSPlayerController? GetController()
+        {
+            return self.Controller is { IsValid: true } controller ? controller : null;
+        }
+
+        public string GetName()
+        {
+            return self.GetController()?.PlayerName ?? self.Name;
+        }
+
+        // Of their own pawn, even while someone else controls it.
         public int GetHealth()
         {
-            return self.Controller.GetHealth();
+            return Math.Max(self.PlayerPawn?.Health ?? 0, 0);
         }
 
         public PlayerState? GetState()
@@ -40,6 +52,14 @@ public static class IPlayerExtensions
             return self.Pawn is { IsValid: true, DesignerName: "player" } pawn
                 ? pawn.As<CCSPlayerPawn>()
                 : null;
+        }
+
+        // Whether a player took over this bot, and is still alive with it.
+        public bool IsControlledByPlayer()
+        {
+            return self.PlayerPawn is { IsValid: true, LifeState: 0 } pawn
+                && pawn.Controller.Value is { IsValid: true } controller
+                && controller.Index != self.Controller.Index;
         }
 
         public bool IsBot()

@@ -120,7 +120,7 @@ public class PlayerTeam(Team initialTeam)
             var handle = Runtime.Core.PlayerManager.GetPlayerFromSteamID(steamId);
             var player = new PlayerState(
                 steamId,
-                name == "" ? handle?.Controller.PlayerName ?? "" : name,
+                name == "" ? handle?.GetName() ?? "" : name,
                 this,
                 handle
             );

@@ -31,7 +31,7 @@ public partial class Match
                 message += $"{player.Name}";
                 if (team.InGameLeader == player)
                     message += "[L]";
-                message += player.Handle?.Controller.Team switch
+                message += player.Handle?.GetController()?.Team switch
                 {
                     null => " (Disconnected)",
                     Team.T => " (Terrorist)",

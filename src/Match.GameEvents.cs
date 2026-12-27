@@ -33,7 +33,7 @@ public partial class Match
         if (!player.IsFakeClient)
             Rules.SendEvent(PlayerDisconnectedEvent.Create(player));
         // The states react to this event too, and need to know that the player is gone.
-        player.GetState()?.Handle = null;
+        Rules.ReleaseHandle(player);
         return HookResult.Continue;
     }
 }

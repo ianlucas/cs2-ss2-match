@@ -110,6 +110,8 @@ public partial class LiveState
         _playerKilledBy.Clear();
         _lastDamageWeapon.Clear();
         _lastHitToken.Clear();
+        _lastDamage.Clear();
+        _assistCredits.Clear();
         _hadOpeningDuel = false;
         _restoreRound = roundAsInt;
         _isRestoring = true;

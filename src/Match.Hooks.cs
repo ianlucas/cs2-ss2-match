@@ -53,7 +53,10 @@ public partial class Match
             };
             var botsToKick = Core.PlayerManager.GetSpectators().Where(p => p.IsBot()).ToList();
             foreach (var (_, players) in teams)
-                if (players.Count > neededPerTeam && players.Find(p => p.IsBot()) is IPlayer bot)
+                if (
+                    players.Count > neededPerTeam
+                    && players.Find(p => p.IsBot() && !p.IsControlledByPlayer()) is IPlayer bot
+                )
                     botsToKick.Add(bot);
             foreach (var bot in botsToKick)
                 bot.Kick(
