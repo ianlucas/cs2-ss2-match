@@ -67,7 +67,17 @@ public abstract class ActiveMatchState : BaseState
                 MapResult.Completed,
                 winner: Rules.Teams.FirstOrDefault(t => t.Score > t.Opposition.Score)
             );
+        AnnounceNextMap();
         return HookResult.Continue;
+    }
+
+    private static void AnnounceNextMap()
+    {
+        // The map that just ended has a result already, so the current one is the next to be played.
+        if (Rules.MapEndResult?.IsSeriesOver == false && Rules.GetCurrentMap() is Map map)
+            Runtime.Core.PlayerManager.SendChat(
+                Runtime.Core.Localizer["match.next_map", Rules.GetChatPrefix(), map.DisplayName]
+            );
     }
 
     public HookResult OnRoundPrestart(EventRoundPrestart _)

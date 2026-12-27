@@ -150,7 +150,7 @@ public static class Config
             "mp_match_end_restart 0",
             "mp_maxmoney 16000",
             $"mp_maxrounds {maxRounds}",
-            "mp_overtime_enable 1",
+            $"mp_overtime_enable {(otMaxRounds > 0 ? 1 : 0)}",
             "mp_overtime_halftime_pausetimer 0",
             $"mp_overtime_maxrounds {otMaxRounds}",
             "mp_overtime_startmoney 10000",

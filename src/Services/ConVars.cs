@@ -78,7 +78,7 @@ public static class ConVars
 
     public static readonly IConVar<int> OtMaxRounds = Runtime.Core.ConVar.CreateOrFind(
         "match_ot_max_rounds",
-        "Number of overtime rounds to determine the winner.",
+        "Number of overtime rounds to determine the winner, or 0 to disable overtime and allow draws.",
         6
     );
 
