@@ -26,6 +26,7 @@
   "match.knife_decision_stay": "permanecer",
   "match.live": "{0} LIVE!",
   "match.live_disclaimer": "{0} Atenção: esta partida terá prorrogação em caso de empate.",
+  "match.next_map": "{0} O próximo mapa da série será {1}!",
   "match.pause_start": "{0} {1} solicitou uma pausa.",
   "match.pause_unpause1": "{0} {1} quer despausar, aguardando {2} digitar [green]!unpause[default].",
   "match.pause_unpause2": "{0} {1} despausou a partida.",

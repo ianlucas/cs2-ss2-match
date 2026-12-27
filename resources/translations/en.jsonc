@@ -26,6 +26,7 @@
   "match.knife_decision_stay": "stay",
   "match.live": "{0} LIVE!",
   "match.live_disclaimer": "{0} Please be aware that this match has overtime enabled, there is no tie.",
+  "match.next_map": "{0} The next map of the series will be {1}!",
   "match.pause_start": "{0} {1} called for a pause.",
   "match.pause_unpause1": "{0} {1} wants to unpause, waiting for {2} to type [green]!unpause[default].",
   "match.pause_unpause2": "{0} {1} unpaused the match.",

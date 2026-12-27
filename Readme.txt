@@ -43,7 +43,9 @@ match_max_rounds 24
     Maximum number of rounds per match.
 
 match_ot_max_rounds 6
-    Number of overtime rounds to determine the winner.
+    Number of overtime rounds to determine the winner. Set to 0 to disable
+    overtime, in which case the match can end in a draw. A match with more than
+    one map needs overtime, and fails to load without it.
 
 match_players_needed 10
     Total number of ready players required to start a scrim.
@@ -175,6 +177,8 @@ Match file
       },
       "cvars": { "match_max_rounds": 24 }
     }
+
+    cvars are set before the match is loaded, and keep their values after it.
 
     players is either an object of SteamIDs and names, or a list of SteamIDs.
     maplist and teams can also be read from another file, with

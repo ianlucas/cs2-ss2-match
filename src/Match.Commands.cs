@@ -112,7 +112,16 @@ public partial class Match
             Core.Engine.ExecuteCommand(command);
         }
         // The commands above only run on the next frame.
-        Core.Scheduler.NextWorldUpdate(() => Rules.LoadMatch(config));
+        Core.Scheduler.NextWorldUpdate(() =>
+        {
+            if (config.Maplist.Count > 1 && !Rules.IsOvertimeEnabled)
+                FailMatchLoad(
+                    context,
+                    "A match with more than one map needs overtime, but match_ot_max_rounds is 0."
+                );
+            else
+                Rules.LoadMatch(config);
+        });
     }
 
     private static void FailMatchLoad(ICommandContext context, string reason)

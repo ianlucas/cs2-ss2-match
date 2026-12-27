@@ -41,6 +41,9 @@ public static partial class Rules
     public static bool IsReserved =>
         ConVars.Mode.Value.Trim().Equals("reserved", StringComparison.OrdinalIgnoreCase);
 
+    // Without overtime, a map can end in a draw.
+    public static bool IsOvertimeEnabled => ConVars.OtMaxRounds.Value > 0;
+
     // Teams are only open while a scrim is waiting for players.
     public static bool AreTeamsLocked => IsSeriesStarted || State is IdleState;
 

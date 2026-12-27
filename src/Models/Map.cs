@@ -12,6 +12,18 @@ public class Map(string mapName)
     [JsonPropertyName("mapName")]
     public string MapName { get; set; } = mapName;
 
+    // How players know it, e.g. "Dust2" for "de_dust2".
+    [JsonIgnore]
+    public string DisplayName
+    {
+        get
+        {
+            var name = MapName.StartsWith("de_") ? MapName[3..] : MapName;
+            return $"{char.ToUpperInvariant(name[0])}{name[1..]}";
+        }
+    }
+
+    // Null if the map was a draw, was cancelled, or wasn't played.
     [JsonIgnore]
     public PlayerTeam? Winner { get; set; }
 
