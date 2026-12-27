@@ -21,12 +21,12 @@ public sealed class BackupRestoredEvent : MatchEvent
     [JsonPropertyName("filename")]
     public string Filename { get; init; } = string.Empty;
 
-    public static BackupRestoredEvent Create(string filename) =>
+    public static BackupRestoredEvent Create(string filename, int roundNumber) =>
         new()
         {
             MatchId = Rules.Id,
             MapNumber = Rules.GetCurrentMapIndex(),
-            RoundNumber = Rules.GetRoundNumber(),
+            RoundNumber = roundNumber,
             Filename = filename,
         };
 }

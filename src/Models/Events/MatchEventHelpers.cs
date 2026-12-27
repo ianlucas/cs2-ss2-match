@@ -9,7 +9,13 @@ namespace Match.Events;
 
 public static class MatchEventHelpers
 {
-    public static string ToSideString(Team team) => team == Team.T ? "t" : "ct";
+    public static string ToSideString(Team team) =>
+        team switch
+        {
+            Team.T => "t",
+            Team.CT => "ct",
+            _ => "spec",
+        };
 
     public static string ToTeamString(PlayerTeam? team) =>
         team != null ? $"team{team.Index + 1}" : "spec";
@@ -59,7 +65,8 @@ public static class MatchEventHelpers
             steamid = Rules.GetEventSteamID(player).ToString(),
             name = player.Controller.PlayerName,
             user_id = player.UserID,
-            side = ToSideString(player.Controller.Team),
+            // Players who are connecting aren't in a team yet, even if the match has one for them.
+            side = ToSideString(player.GetState()?.Team.CurrentTeam ?? player.Controller.Team),
             is_bot = player.IsFakeClient,
             ping = player.Controller.Ping,
         };
