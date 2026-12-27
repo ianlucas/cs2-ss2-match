@@ -54,6 +54,14 @@ public static class IPlayerExtensions
                 : null;
         }
 
+        // Whether a player took over this bot, and is still alive with it.
+        public bool IsControlledByPlayer()
+        {
+            return self.PlayerPawn is { IsValid: true, LifeState: 0 } pawn
+                && pawn.Controller.Value is { IsValid: true } controller
+                && controller.Index != self.Controller.Index;
+        }
+
         public bool IsBot()
         {
             return self.IsFakeClient && !self.ServerSideClient.IsHLTV;

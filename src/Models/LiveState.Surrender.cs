@@ -24,8 +24,10 @@ public partial class LiveState
         if (team.SurrenderVotes.Contains(player.SteamID))
             return;
         team.SurrenderVotes.Add(player.SteamID);
-        var neededVotes = team.Players.Count(p => !p.IsBot && p.Handle != null);
-        if (team.SurrenderVotes.Count >= neededVotes)
+        var voters = team.Players.Where(p => !p.IsBot && p.Handle != null).ToList();
+        var neededVotes = voters.Count;
+        // The votes of those who left don't count.
+        if (voters.All(p => team.SurrenderVotes.Contains(p.SteamID)))
             Surrender(team);
         else if (_surrenderingTeam == null)
         {

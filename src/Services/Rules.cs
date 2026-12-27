@@ -174,17 +174,21 @@ public static partial class Rules
             }
         }
         if (changed)
-            RebuildDamageReports();
+            RebuildDamageReports(keepDamage: true);
     }
 
-    private static void RebuildDamageReports()
+    private static void RebuildDamageReports(bool keepDamage = false)
     {
         foreach (var team in Teams)
         foreach (var player in team.Players)
         {
-            player.DamageReport.Clear();
+            var reports = player.DamageReport;
+            player.DamageReport = [];
             foreach (var opponent in team.Opposition.Players)
-                player.DamageReport[opponent.Key] = new(opponent);
+                player.DamageReport[opponent.Key] =
+                    keepDamage && reports.TryGetValue(opponent.Key, out var report)
+                        ? report
+                        : new(opponent);
         }
     }
 
