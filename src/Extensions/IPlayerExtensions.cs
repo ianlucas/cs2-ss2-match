@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 using SwiftlyS2.Shared.Players;
+using SwiftlyS2.Shared.SchemaDefinitions;
 
 namespace Match;
 
@@ -30,6 +31,15 @@ public static class IPlayerExtensions
         public PlayerState? GetState()
         {
             return Rules.GetPlayerState(self);
+        }
+
+        // The pawn of the bot they took over, if any, unlike `PlayerPawn`, which is always their own.
+        // Someone dead or spectating may have an observer pawn, which isn't a `CCSPlayerPawn`.
+        public CCSPlayerPawn? GetControlledPawn()
+        {
+            return self.Pawn is { IsValid: true, DesignerName: "player" } pawn
+                ? pawn.As<CCSPlayerPawn>()
+                : null;
         }
 
         public bool IsBot()

@@ -41,11 +41,8 @@ public partial class LiveState
     // When a player takes over a bot, what they do counts for the bot, whose pawn they are using.
     // The pawn isn't read from the event, as SwiftlyS2 crashes if the event's player doesn't exist.
     private static PlayerState? GetCreditedState(IPlayer? player) =>
-        (
-            player?.PlayerPawn is { IsValid: true } pawn
-                ? pawn.OriginalController.Value?.As<CCSPlayerController>().GetState()
-                : null
-        ) ?? player?.GetState();
+        player?.GetControlledPawn()?.OriginalController.Value?.As<CCSPlayerController>().GetState()
+        ?? player?.GetState();
 
     public HookResult Stats_OnRoundStart(EventRoundStart @event)
     {
@@ -88,7 +85,10 @@ public partial class LiveState
         )
             playerState?.Stats
                 .GetWeaponStats(
-                    ItemHelper.NormalizeDesignerName(@event.Weapon, @event.UserIdPlayer?.PlayerPawn)
+                    ItemHelper.NormalizeDesignerName(
+                        @event.Weapon,
+                        @event.UserIdPlayer?.GetControlledPawn()
+                    )
                 )
                 .Shots += 1;
         return HookResult.Continue;
@@ -260,7 +260,7 @@ public partial class LiveState
     public HookResult Stats_OnBombPlanted(EventBombPlanted @event)
     {
         _bombPlantedAt = TimeHelper.Now();
-        _lastPlantedBombZone = @event.UserIdPlayer?.PlayerPawn?.WhichBombZone;
+        _lastPlantedBombZone = @event.UserIdPlayer?.GetControlledPawn()?.WhichBombZone;
         var playerState = GetCreditedState(@event.UserIdPlayer);
         if (playerState != null)
         {
