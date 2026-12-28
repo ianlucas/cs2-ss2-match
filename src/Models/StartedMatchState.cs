@@ -97,6 +97,12 @@ public abstract class StartedMatchState : ActiveMatchState
             CancelForfeit(team);
             return;
         }
+        // Ending a round that is already over would count it twice.
+        if (Runtime.Core.EntitySystem.GetGameRules()?.RoundWinStatus > 0)
+        {
+            Timers.Set(GetForfeitTimerName(team), 1, () => OnForfeitTimeout(team));
+            return;
+        }
         if (team.Opposition.IsAbandoned)
             CancelMap();
         else

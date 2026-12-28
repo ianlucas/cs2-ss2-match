@@ -54,6 +54,9 @@ public class KnifeVoteWarmupState : StartedMatchState
 
     private static void OnVote(ICommandContext context, KnifeRoundVote vote)
     {
+        // The other team may have forfeited the map already.
+        if (Rules.MapEndResult != null || Rules.Teams.Any(t => t.IsSurrendered))
+            return;
         // Only the leader of the winning team decides.
         var player = context.Sender?.GetState();
         if (player != null && player == Rules.KnifeRoundWinner?.InGameLeader)

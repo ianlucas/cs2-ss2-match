@@ -88,7 +88,12 @@ public partial class Match
             FailMatchLoad(context, "Matches can only be loaded when match_mode is \"reserved\".");
             return;
         }
-        if (Rules.State is not (IdleState or ReadyupWarmupState))
+        // A team that didn't ready up in time may have forfeited, and the result isn't sent yet.
+        if (
+            Rules.State is not (IdleState or ReadyupWarmupState)
+            || Rules.MapEndResult != null
+            || Rules.Teams.Any(t => t.IsSurrendered)
+        )
         {
             FailMatchLoad(context, "A match is already being played.");
             return;

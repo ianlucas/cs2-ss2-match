@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Match.Events;
 using SwiftlyS2.Shared.Events;
@@ -21,7 +22,6 @@ public partial class LiveState : StartedMatchState
     public static readonly List<string> SurrenderCmds = ["sw_gg", "sw_desistir"];
     public long RoundStartedAt = 0;
     public int Round = -1;
-    private uint _lastThrownSmokegrenade = 0;
     private long _bombPlantedAt = 0;
     private int? _lastPlantedBombZone = null;
     private readonly Dictionary<uint, ThrownUtility> _thrownUtilities = [];
@@ -29,6 +29,9 @@ public partial class LiveState : StartedMatchState
 
     // When players died while controlling a bot, which their `PlayerPawn` doesn't tell.
     private readonly Dictionary<string, long> _diedWithBotAt = [];
+
+    // Where the smokes are, until they expire.
+    private readonly Dictionary<uint, Vector3> _smokes = [];
 
     // smokegrenade_detonate -> inferno_extinguish -> inferno_expire (always called)
     private readonly Dictionary<uint, bool> _didSmokeExtinguishMolotov = [];
@@ -45,11 +48,13 @@ public partial class LiveState : StartedMatchState
         HookCoreEvent<EventDelegates.OnCommandExecuteHook>(OnCommandExecuteHook);
         HookGameEvent<EventRoundStart>(OnRoundStart);
         HookGameEvent<EventRoundStart>(Stats_OnRoundStart);
+        HookGameEvent<EventRoundFreezeEnd>(Stats_OnRoundFreezeEnd);
         HookGameEvent<EventWeaponFire>(Stats_OnWeaponFire);
         HookGameEvent<EventGrenadeThrown>(OnGrenadeThrown);
         HookGameEvent<EventDecoyStarted>(OnDecoyStarted);
         HookGameEvent<EventHegrenadeDetonate>(OnHegrenadeDetonate);
         HookGameEvent<EventSmokegrenadeDetonate>(OnSmokegrenadeDetonate);
+        HookGameEvent<EventSmokegrenadeExpired>(OnSmokegrenadeExpired);
         HookGameEvent<EventInfernoStartburn>(OnInfernoStartburn);
         HookGameEvent<EventInfernoExtinguish>(OnInfernoExtinguish);
         HookGameEvent<EventInfernoExpire>(OnInfernoExpire);
@@ -86,6 +91,19 @@ public partial class LiveState : StartedMatchState
         Runtime.Core.PlayerManager.ClearClans();
     }
 
+    public override void Unload()
+    {
+        base.Unload();
+        ClearUtilityDetonateTimers();
+    }
+
+    private void ClearUtilityDetonateTimers()
+    {
+        foreach (var cts in _utilityDetonateTimers)
+            cts.Cancel();
+        _utilityDetonateTimers.Clear();
+    }
+
     public void OnTick()
     {
         DetectPauseChange();
@@ -117,16 +135,24 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnRoundStart(EventRoundStart @event)
     {
-        Round += 1;
+        // The match goes live a tick before the warmup ends, and players may still be shooting.
+        if (Round == -1)
+        {
+            Rules.ResetStats();
+            _thrownUtilities.Clear();
+        }
+        // The game doesn't count the rounds nobody won.
+        Round = Runtime.Core.EntitySystem.GetGameRules()?.TotalRoundsPlayed ?? Round + 1;
         RoundStartedAt = TimeHelper.Now();
         _canSurrender = true;
-        foreach (var cts in _utilityDetonateTimers)
-            cts.Cancel();
-        _utilityDetonateTimers.Clear();
+        // The bomb, for one, does its damage after the round ended.
+        foreach (var report in Rules.GetAllPlayers().SelectMany(p => p.DamageReport.Values))
+            report.Reset();
+        ClearUtilityDetonateTimers();
         foreach (var entityId in _thrownUtilities.Keys.ToList())
             SendUtilityDetonatedEvent(entityId);
         _thrownUtilities.Clear();
-        _lastThrownSmokegrenade = 0;
+        _smokes.Clear();
         _didSmokeExtinguishMolotov.Clear();
         // The next map starts a round before the state changes.
         if (Rules.MapEndResult == null)
@@ -172,10 +198,11 @@ public partial class LiveState : StartedMatchState
     public HookResult OnSmokegrenadeDetonate(EventSmokegrenadeDetonate @event)
     {
         var playerState = GetThrowerState(@event.EntityID, @event.UserIdPlayer);
+        var entityId = (uint)@event.EntityID;
+        _smokes[entityId] = new(@event.X, @event.Y, @event.Z);
+        _didSmokeExtinguishMolotov.Remove(entityId);
         if (playerState != null)
         {
-            var entityId = (uint)@event.EntityID;
-            _lastThrownSmokegrenade = entityId;
             _thrownUtilities[entityId] = new(
                 Rules.GetRoundNumber(),
                 Rules.GetRoundTime(),
@@ -183,9 +210,16 @@ public partial class LiveState : StartedMatchState
                 "weapon_smokegrenade"
             );
             _utilityDetonateTimers.Add(
-                Runtime.Core.Scheduler.Delay(32, () => SendUtilityDetonatedEvent(entityId))
+                // A smoke may take more than a second to put a fire out.
+                Runtime.Core.Scheduler.Delay(128, () => SendUtilityDetonatedEvent(entityId))
             );
         }
+        return HookResult.Continue;
+    }
+
+    public HookResult OnSmokegrenadeExpired(EventSmokegrenadeExpired @event)
+    {
+        _smokes.Remove((uint)@event.EntityID);
         return HookResult.Continue;
     }
 
@@ -208,7 +242,12 @@ public partial class LiveState : StartedMatchState
 
     public HookResult OnInfernoExtinguish(EventInfernoExtinguish @event)
     {
-        _didSmokeExtinguishMolotov[_lastThrownSmokegrenade] = true;
+        // The event doesn't tell which smoke did it.
+        var position = new Vector3(@event.X, @event.Y, @event.Z);
+        if (_smokes.Count > 0)
+            _didSmokeExtinguishMolotov[
+                _smokes.MinBy(smoke => Vector3.DistanceSquared(smoke.Value, position)).Key
+            ] = true;
         return HookResult.Continue;
     }
 
@@ -247,7 +286,11 @@ public partial class LiveState : StartedMatchState
             var info = result.OriginatingInfo;
             // Has to be known by the time the victim's death is handled.
             if (victimPawn.DesignerName == "player")
-                Stats_TrackAttacker(victimPawn, info->Attacker.Value);
+                Stats_TrackAttacker(
+                    victimPawn,
+                    info->Attacker.Value,
+                    info->GetInflictorDesignerName()
+                );
             var ret = next()(a1, a2);
             if (victimPawn.DesignerName != "player")
                 return ret;
@@ -300,7 +343,6 @@ public partial class LiveState : StartedMatchState
                 info->Trace != null && info->Trace->HitBox != null
                     ? info->Trace->HitBox->m_nGroupId
                     : HitGroup_t.HITGROUP_GENERIC;
-            _lastDamageWeapon[victimState.Key] = weaponDesignerName;
             Stats_OnTakeDamage_Alive(
                 attackerState,
                 weaponDesignerName,
