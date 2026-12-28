@@ -31,10 +31,14 @@ public class KnifeRoundState : StartedMatchState
         Runtime.Core.PlayerManager.ClearClans();
     }
 
-    private static uint? DecideWinner()
+    private static uint? DecideWinner(uint originalReason)
     {
-        // A forfeit ends the match, instead of the knife round.
-        if (Rules.Teams.Any(t => t.IsSurrendered))
+        // A forfeit ends the match, instead of the knife round. And if everyone left and someone is back,
+        // the round is played again.
+        if (
+            Rules.Teams.Any(t => t.IsSurrendered)
+            || (RoundEndReason)originalReason == RoundEndReason.GameCommencing
+        )
             return null;
         var winner = Runtime.Core.EntitySystem.GetGameRules()?.DetermineWinnerBySurvival();
         if (winner == null)
@@ -68,7 +72,7 @@ public class KnifeRoundState : StartedMatchState
     ) =>
         (a1, a2, a3, a4) =>
         {
-            if (DecideWinner() is uint reason)
+            if (DecideWinner(a3) is uint reason)
                 a3 = reason;
             next()(a1, a2, a3, a4);
         };
@@ -78,7 +82,7 @@ public class KnifeRoundState : StartedMatchState
     ) =>
         (a1, a2, a3, a4) =>
         {
-            if (DecideWinner() is uint reason)
+            if (DecideWinner(a2) is uint reason)
                 a2 = reason;
             next()(a1, a2, a3, a4);
         };

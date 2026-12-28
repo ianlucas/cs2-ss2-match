@@ -21,7 +21,8 @@ public static class IEngineServiceExtensions
         public void SetTeamName(Team team, string name)
         {
             var index = team == Team.CT ? 1 : 2;
-            self.ExecuteCommand($"mp_teamname_{index} {name}");
+            // Quoted, as a `;` in the name would end the command and run what comes after it.
+            self.ExecuteCommand($"mp_teamname_{index} \"{name.Replace("\"", "")}\"");
         }
     }
 }

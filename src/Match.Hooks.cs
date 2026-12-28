@@ -69,9 +69,13 @@ public partial class Match
                 return;
             var botManager = new CCSBotManager(thisPtr);
             var freeSlots = Core.PlayerManager.MaxPlayers - Core.PlayerManager.GetOccupiedSlots();
+            var didAddBot = false;
             foreach (var (team, players) in teams)
                 if (players.Count < neededPerTeam && freeSlots-- > 0)
-                    botManager.BotAddCommand(team);
+                    didAddBot |= botManager.BotAddCommand(team);
+            // Bots only get a team after `player_connect`, and no other event tells they connected.
+            if (didAddBot)
+                Rules.SynchronizeBots();
         };
     }
 }

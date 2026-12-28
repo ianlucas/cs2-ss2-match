@@ -27,6 +27,8 @@ public static class Config
             "mp_team_intro_time 6.5",
             "mp_team_timeout_max 0",
             "mp_technical_timeout_per_team 0",
+            // The game keeps a pause until the map changes, even if the match is restarted.
+            "mp_unpause_match",
             "mp_warmuptime_all_players_connected 0",
             "mp_weapons_allow_typecount -1",
             "sv_hibernate_when_empty 0",

@@ -16,21 +16,29 @@ public partial class LiveState
 
     // The team that asked for a friendly pause, which the game only starts on the next freeze time.
     private PlayerTeam? _friendlyPauseTeam = null;
+    private bool _isFriendlyPauseSet = false;
 
     public void DetectPauseChange()
     {
         var gameRules = Runtime.Core.EntitySystem.GetGameRules();
-        if (gameRules == null || !gameRules.FreezePeriod)
+        if (gameRules == null)
+            return;
+        // The game stays paused after the map ends, until the next warmup.
+        var isWaitingForResume = gameRules.MatchWaitingForResume && Rules.MapEndResult == null;
+        DetectFriendlyPauseEnd(isWaitingForResume);
+        if (!gameRules.FreezePeriod)
             return;
         (PlayerTeam?, string)? pause =
             gameRules.TerroristTimeOutActive ? (Rules.GetTeamByCurrentSide(Team.T), "team")
             : gameRules.CTTimeOutActive ? (Rules.GetTeamByCurrentSide(Team.CT), "team")
             : gameRules.TechnicalTimeOut ? (null, "technical")
-            : !gameRules.MatchWaitingForResume ? null
+            : !isWaitingForResume ? null
             : _friendlyPauseTeam != null ? (_friendlyPauseTeam, "tactical")
             : (null, "admin");
-        if (pause.HasValue == _pause.HasValue)
+        if (pause == _pause)
             return;
+        if (_pause is (var pausedTeam, var pausedType))
+            Rules.SendEvent(MatchUnpausedEvent.Create(pausedTeam, pausedType));
         if (pause is (var team, var type))
         {
             // A friendly pause was already announced when the team asked for it.
@@ -38,9 +46,21 @@ public partial class LiveState
                 AnnouncePause(team, type);
             Rules.SendEvent(PauseBeganEvent.Create(team, type));
         }
-        else if (_pause is (var pausedTeam, var pausedType))
-            Rules.SendEvent(MatchUnpausedEvent.Create(pausedTeam, pausedType));
         _pause = pause;
+    }
+
+    private void DetectFriendlyPauseEnd(bool isWaitingForResume)
+    {
+        // `mp_pause_match` runs a bit after the team asked for the pause.
+        if (_friendlyPauseTeam == null || (!isWaitingForResume && !_isFriendlyPauseSet))
+            return;
+        _isFriendlyPauseSet = isWaitingForResume;
+        if (isWaitingForResume)
+            return;
+        // It was cancelled before the freeze time, so the game was never in this pause.
+        if (_pause?.Type != "tactical")
+            Rules.SendEvent(MatchUnpausedEvent.Create(_friendlyPauseTeam, "tactical"));
+        _friendlyPauseTeam = null;
     }
 
     private static void AnnouncePause(PlayerTeam? team, string pauseType)
@@ -63,7 +83,7 @@ public partial class LiveState
             player?.ExecuteCommand("callvote StartTimeOut");
             return;
         }
-        if (IsWaitingForResume())
+        if (IsWaitingForResume() || Rules.MapEndResult != null)
             return;
         Rules.ClearUnpauseRequests();
         _friendlyPauseTeam = team;
@@ -122,7 +142,6 @@ public partial class LiveState
 
     private void Unpause()
     {
-        _friendlyPauseTeam = null;
         Rules.ClearUnpauseRequests();
         Timers.Clear("FriendlyUnpauseInstructions");
         Runtime.Core.Engine.ExecuteCommand("mp_unpause_match");
