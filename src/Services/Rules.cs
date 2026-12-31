@@ -343,10 +343,10 @@ public static partial class Rules
     public static void SendEvent(MatchEvent data)
     {
         data.Sequence = Sequence++;
-        if (ServerManager.Current is IServerManager serverManager)
+        if (CSM.Current is ICSM csm)
         {
-            Runtime.Log($"ServerManager='{serverManager.Server}' event='{data.EventName}'");
-            serverManager.Emit($"match:{data.EventName}", data);
+            Runtime.Log($"CSM='{csm.Server}' event='{data.EventName}'");
+            csm.Emit($"match:{data.EventName}", data);
         }
         else
             SendEventToRemoteLog(data);
