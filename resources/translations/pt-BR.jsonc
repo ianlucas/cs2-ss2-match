@@ -22,6 +22,7 @@
   "match.commands_gg": "- [green]!gg[default] para iniciar uma votação de desistência durante a partida",
   "match.knife": "{0} FACA!",
   "match.knife_vote": "{0} {1} ganhou o round faca, {2} precisa digitar [green]!stay[default] ou [green]!switch[default].",
+  "match.pick_vote": "{0} {1} escolheu o mapa, {2} precisa digitar [green]!stay[default] ou [green]!switch[default].",
   "match.knife_decision": "{0} {1} decidiu {2}!",
   "match.knife_decision_switch": "trocar de lado",
   "match.knife_decision_stay": "permanecer",

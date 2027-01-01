@@ -26,6 +26,7 @@ public class KnifeVoteWarmupState : StartedMatchState
         Timers.Set("KnifeVoteTimeout", ConVars.KnifeVoteTimeout.Value - 1, OnKnifeVoteTimeout);
         Runtime.Log("Executing knife vote warmup");
         EnterWarmup(warmupTime: ConVars.KnifeVoteTimeout.Value);
+        Runtime.Core.PlayerManager.ClearClans();
     }
 
     public HookResult OnPlayerTeamPre(EventPlayerTeam @event)
@@ -35,12 +36,12 @@ public class KnifeVoteWarmupState : StartedMatchState
 
     public void SendKnifeVoteInstructions()
     {
-        var team = Rules.KnifeRoundWinner;
+        var team = Rules.SidePicker;
         var leader = team?.InGameLeader;
         if (team != null && leader != null)
             Runtime.Core.PlayerManager.SendChat(
                 Runtime.Core.Localizer[
-                    "match.knife_vote",
+                    Rules.KnifeRoundWinner != null ? "match.knife_vote" : "match.pick_vote",
                     Rules.GetChatPrefix(),
                     team.DisplayName,
                     leader.Name
@@ -57,9 +58,9 @@ public class KnifeVoteWarmupState : StartedMatchState
         // The other team may have forfeited the map already.
         if (Rules.MapEndResult != null || Rules.Teams.Any(t => t.IsSurrendered))
             return;
-        // Only the leader of the winning team decides.
+        // Only the leader of the picking team decides.
         var player = context.Sender?.GetState();
-        if (player != null && player == Rules.KnifeRoundWinner?.InGameLeader)
+        if (player != null && player == Rules.SidePicker?.InGameLeader)
             ApplyKnifeDecision(vote);
     }
 
@@ -71,29 +72,30 @@ public class KnifeVoteWarmupState : StartedMatchState
     private static void ApplyKnifeDecision(KnifeRoundVote decision)
     {
         Runtime.Log($"Knife round decision: {decision}");
-        if (Rules.KnifeRoundWinner is PlayerTeam winner)
+        if (Rules.SidePicker is PlayerTeam picker)
         {
             if (decision != KnifeRoundVote.None)
-                AnnounceKnifeDecision(winner, decision);
+                AnnounceKnifeDecision(picker, decision);
             if (decision == KnifeRoundVote.Switch)
             {
                 Rules.SwapStartingSides();
                 Runtime.Core.EntitySystem.GetGameRules()?.HandleSwapTeams();
             }
-            Rules.SendEvent(SidePickedEvent.Create(team: winner));
-            Rules.SendEvent(KnifeRoundWonEvent.Create(team: winner, decision));
+            Rules.SendEvent(SidePickedEvent.Create(team: picker));
+            if (Rules.KnifeRoundWinner != null)
+                Rules.SendEvent(KnifeRoundWonEvent.Create(team: picker, decision));
         }
         Rules.SetState(new LiveState());
     }
 
-    private static void AnnounceKnifeDecision(PlayerTeam winner, KnifeRoundVote decision)
+    private static void AnnounceKnifeDecision(PlayerTeam picker, KnifeRoundVote decision)
     {
         var localize = Runtime.Core.Localizer;
         Runtime.Core.PlayerManager.SendChat(
             localize[
                 "match.knife_decision",
                 Rules.GetChatPrefix(),
-                winner.DisplayName,
+                picker.DisplayName,
                 localize[
                     decision == KnifeRoundVote.Switch
                         ? "match.knife_decision_switch"

@@ -44,6 +44,17 @@ public static partial class Rules
     // Without overtime, a map can end in a draw.
     public static bool IsOvertimeEnabled => ConVars.OtMaxRounds.Value > 0;
 
+    // Who chooses the sides of the current map: the winner of the knife round or, if there wasn't one,
+    // the team that picked the map.
+    public static PlayerTeam? SidePicker =>
+        KnifeRoundWinner
+        ?? GetCurrentMap()?.Sides switch
+        {
+            "team1_choice" => Team1,
+            "team2_choice" => Team2,
+            _ => null,
+        };
+
     // Teams are only open while a scrim is waiting for players.
     public static bool AreTeamsLocked => IsSeriesStarted || State is IdleState;
 
@@ -294,6 +305,30 @@ public static partial class Rules
     {
         foreach (var team in Teams)
             team.StartingTeam = team.StartingTeam.Toggle();
+        SetTeamNames();
+    }
+
+    // The game takes the names by starting side, so they're set again when teams swap.
+    private static void SetTeamNames()
+    {
+        foreach (var team in Teams)
+            Runtime.Core.Engine.SetTeamName(team.StartingTeam, team.ServerName);
+    }
+
+    // The warmup of a map can be loaded more than once, so it switches from the sides of the previous
+    // map, instead of the current ones.
+    public static void SetStartingSidesForMap()
+    {
+        var previousMap = Maps.LastOrDefault(m => m.Result != MapResult.None);
+        var team1Side = GetCurrentMap()?.Sides switch
+        {
+            "team1_t" => Team.T,
+            "team1_ct" => Team.CT,
+            "switch" when previousMap != null => previousMap.Team1Side.Toggle(),
+            _ => Team1.StartingTeam,
+        };
+        if (team1Side != Team1.StartingTeam)
+            SwapStartingSides();
     }
 
     public static void ResetTeamsForMap()

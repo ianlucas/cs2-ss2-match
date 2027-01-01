@@ -63,7 +63,8 @@ match_ready_timeout 300
     match is cancelled.
 
 match_knife_round_enabled true
-    Enable knife rounds for side selection.
+    Enable knife rounds for side selection. Not used if the match file has
+    map_sides.
 
 match_knife_vote_timeout 60
     Time in seconds to decide which side to start on after knife round.

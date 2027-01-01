@@ -22,6 +22,7 @@
   "match.commands_gg": "- [green]!gg[default] to launch a forfeit vote during the match",
   "match.knife": "{0} KNIFE!",
   "match.knife_vote": "{0} Team {1} won the knife round, {2} needs to [green]!stay[default] or [green]!switch[default].",
+  "match.pick_vote": "{0} Team {1} picked the map, {2} needs to [green]!stay[default] or [green]!switch[default].",
   "match.knife_decision": "{0} Team {1} decided to {2}!",
   "match.knife_decision_switch": "switch sides",
   "match.knife_decision_stay": "stay",

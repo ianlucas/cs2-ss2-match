@@ -45,7 +45,9 @@ public static partial class Rules
         IsMatchLoaded = true;
         Id = config.MatchId;
         IsClinchSeries = config.ClinchSeries ?? true;
-        Maps.AddRange(config.Maplist.Select(mapName => new Map(mapName)));
+        Maps.AddRange(
+            config.Maplist.Select((mapName, i) => new Map(mapName) { Sides = config.MapSides?[i] })
+        );
         Team1.LoadConfig(config.Team1);
         if (config.Team2 != null)
             Team2.LoadConfig(config.Team2);
@@ -65,8 +67,7 @@ public static partial class Rules
         if (string.IsNullOrEmpty(Id))
             Id = Guid.NewGuid().ToString();
         IsSeriesStarted = true;
-        foreach (var team in Teams)
-            Runtime.Core.Engine.SetTeamName(team.StartingTeam, team.ServerName);
+        SetTeamNames();
         RebuildDamageReports();
         CreateMatchFolder();
         if (ConVars.IsEventStore.Value)
@@ -84,6 +85,7 @@ public static partial class Rules
         var map = GetCurrentMap() ?? new(Runtime.Core.Engine.GlobalVars.MapName);
         map.DemoFilename = Cstv.Filename;
         map.KnifeRoundWinner = KnifeRoundWinner?.Index;
+        map.Team1Side = Team1.StartingTeam;
         map.Result = result;
         map.Stats = Teams.Select(t => t.Players.Select(p => p.Stats.Clone()).ToList()).ToList();
         map.Winner = winner;
