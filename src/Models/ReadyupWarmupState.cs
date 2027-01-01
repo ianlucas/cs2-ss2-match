@@ -41,6 +41,7 @@ public class ReadyupWarmupState : ActiveMatchState
         RegisterCommand(ReadyCmds, OnReadyCommand);
         RegisterCommand(UnreadyCmds, OnUnreadyCommand);
         RegisterCommand(["sw_start"], OnStartCommand);
+        Rules.SetStartingSidesForMap();
         Rules.ResetTeamsForMap();
         Timers.SetEveryChatInterval("WarmupInstructions", SendWarmupInstructions);
         Runtime.Log("Executing warm-up commands...");
@@ -208,6 +209,14 @@ public class ReadyupWarmupState : ActiveMatchState
     {
         if (!Rules.IsMatchLoaded)
             Rules.StartScrim();
-        Rules.SetState(ConVars.IsKnifeRoundEnabled.Value ? new KnifeRoundState() : new LiveState());
+        Rules.SetState(
+            Rules.GetCurrentMap()?.Sides switch
+            {
+                null when ConVars.IsKnifeRoundEnabled.Value => new KnifeRoundState(),
+                "knife" => new KnifeRoundState(),
+                "team1_choice" or "team2_choice" => new KnifeVoteWarmupState(),
+                _ => new LiveState(),
+            }
+        );
     }
 }

@@ -6,6 +6,7 @@
 namespace Match;
 
 using System.Text.Json.Serialization;
+using SwiftlyS2.Shared.Players;
 
 public class Map(string mapName)
 {
@@ -22,6 +23,14 @@ public class Map(string mapName)
             return $"{char.ToUpperInvariant(name[0])}{name[1..]}";
         }
     }
+
+    // How its sides are decided, from `map_sides` of the match file. Null if it doesn't tell.
+    [JsonIgnore]
+    public string? Sides { get; set; }
+
+    // The side team1 started on. Only known once the map is over.
+    [JsonIgnore]
+    public Team Team1Side { get; set; }
 
     // Null if the map was a draw, was cancelled, or wasn't played.
     [JsonIgnore]

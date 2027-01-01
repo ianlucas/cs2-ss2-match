@@ -15,6 +15,16 @@ public class MatchConfig
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
     };
 
+    private static readonly List<string> _mapSides =
+    [
+        "knife",
+        "team1_t",
+        "team1_ct",
+        "switch",
+        "team1_choice",
+        "team2_choice",
+    ];
+
     [JsonPropertyName("matchid")]
     public string? MatchId { get; set; }
 
@@ -24,6 +34,9 @@ public class MatchConfig
     [JsonPropertyName("maplist")]
     [JsonConverter(typeof(MatchConfigMaplistJsonConverter))]
     public required List<string> Maplist { get; set; }
+
+    [JsonPropertyName("map_sides")]
+    public List<string>? MapSides { get; set; }
 
     [JsonPropertyName("team1")]
     public required MatchConfigTeam Team1 { get; set; }
@@ -39,6 +52,11 @@ public class MatchConfig
         var config = ReadJson<MatchConfig>(path);
         if (config.Maplist.Count == 0)
             throw new JsonException("The match has no maps.");
+        if (config.MapSides != null && config.MapSides.Count != config.Maplist.Count)
+            throw new JsonException("Expected a value in map_sides for each map of maplist.");
+        foreach (var sides in config.MapSides ?? [])
+            if (!_mapSides.Contains(sides))
+                throw new JsonException($"Unknown value \"{sides}\" in map_sides.");
         config.Team1 = config.Team1.ReadFromFile();
         config.Team2 = config.Team2?.ReadFromFile();
         return config;
